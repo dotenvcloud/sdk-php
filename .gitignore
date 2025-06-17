@@ -1,0 +1,16 @@
+# Dependencies
+vendor/
+node_modules/
+
+# Build
+dist/
+build/
+coverage/
+
+# Testing
+.phpunit.result.cache
+.jest/
+
+# IDE
+.idea/
+.vscode/
