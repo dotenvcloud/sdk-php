@@ -270,7 +270,7 @@ try {
 
 ```php
 $client = new Client('api-key', [
-    'base_url' => 'https://api.dotenv.com',
+    'base_url' => 'https://api.dotenv.cloud',
     'timeout' => 30,
     'retry' => 3,
     'headers' => [
