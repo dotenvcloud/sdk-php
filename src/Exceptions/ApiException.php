@@ -8,9 +8,30 @@ use RuntimeException;
 
 /**
  * Wraps an API error response (the F-19 envelope: {error, message, details}).
+ * The machine codes mirror the Go SDK's sentinel map.
  */
 class ApiException extends RuntimeException
 {
+    public const CLIENT_MANAGED_ENCRYPTION = 'client_managed_encryption';
+
+    public const INVALID_PARAMETER_COMBINATION = 'invalid_parameter_combination';
+
+    public const NO_ACTIVE_ENCRYPTION_KEY = 'no_active_encryption_key';
+
+    public const KEY_PROOF_MISMATCH = 'key_proof_mismatch';
+
+    public const KEY_PROOF_REQUIRED = 'key_proof_required';
+
+    public const KEY_VERSION_CONFLICT = 'key_version_conflict';
+
+    public const CONTENT_REQUIRED_FOR_OLD_KEY = 'content_required_for_old_key';
+
+    public const VERSION_PROTECTED = 'version_protected';
+
+    public const NOT_FOUND = 'not_found';
+
+    public const REQUEST_FAILED = 'request_failed';
+
     /**
      * @param  array<string, mixed>  $details
      */

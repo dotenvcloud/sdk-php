@@ -9,7 +9,7 @@ use DotEnv\SDK\Resources\EncryptionKeys;
 use DotEnv\SDK\Resources\Secrets;
 use DotEnv\SDK\Resources\SecretVersions;
 use GuzzleHttp\Client as HttpClient;
-use GuzzleHttp\Exception\RequestException;
+use GuzzleHttp\Exception\GuzzleException;
 
 /**
  * DotEnv API client. Mirrors the contract spoken by the Go SDK and CLI.
@@ -61,13 +61,19 @@ final class Client
 
         try {
             $response = $this->http->request($method, ltrim($uri, '/'), $options);
-        } catch (RequestException $e) {
+        } catch (GuzzleException $e) {
+            // With http_errors disabled, anything thrown here is a transport
+            // failure (ConnectException etc., which does NOT extend
+            // RequestException) — wrap it so callers catch ApiException uniformly.
             throw new ApiException('request_failed', $e->getMessage());
         }
 
         $status = $response->getStatusCode();
         $raw = (string) $response->getBody();
-        $decoded = $raw === '' ? [] : (json_decode($raw, true) ?? []);
+        $decoded = $raw === '' ? [] : json_decode($raw, true);
+        if (! is_array($decoded)) {
+            $decoded = []; // non-object JSON body (e.g. a bare string) — treat as empty
+        }
 
         if ($status >= 400) {
             throw new ApiException(
