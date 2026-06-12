@@ -28,6 +28,9 @@ class ApiException extends RuntimeException
 
     public const VERSION_PROTECTED = 'version_protected';
 
+    /** Version is outside the organization plan's history retention window. */
+    public const VERSION_LOCKED = 'version_locked';
+
     public const NOT_FOUND = 'not_found';
 
     public const REQUEST_FAILED = 'request_failed';
