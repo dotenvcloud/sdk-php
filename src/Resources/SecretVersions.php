@@ -45,11 +45,12 @@ final class SecretVersions
      *
      * @return array<string, mixed>
      */
-    public function restore(int|string $versionId, ?string $content = null, ?string $keyProof = null): array
+    public function restore(int|string $versionId, ?string $content = null, ?string $keyProof = null, ?string $keyProofV2 = null): array
     {
         $body = array_filter([
             'content' => $content,
             'key_proof' => $keyProof,
+            'key_proof_v2' => $keyProofV2,
         ], fn ($v): bool => $v !== null);
 
         return $this->client->request('POST', "/api/v1/{$this->client->organization}/secrets/versions/{$versionId}/restore", $body ?: null);

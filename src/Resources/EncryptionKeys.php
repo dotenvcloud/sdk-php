@@ -55,11 +55,12 @@ final class EncryptionKeys
      * @param  array<int, array{id: int, content: string}>  $versions
      * @return array<string, mixed> { data: { updated, remaining } }
      */
-    public function submitReencrypted(string $project, array $versions, string $keyProof): array
+    public function submitReencrypted(string $project, array $versions, string $keyProof, ?string $keyProofV2 = null): array
     {
-        return $this->client->request('POST', "/api/v1/{$this->client->organization}/{$project}/secrets/re-encrypt-history", [
+        return $this->client->request('POST', "/api/v1/{$this->client->organization}/{$project}/secrets/re-encrypt-history", array_filter([
             'versions' => $versions,
             'key_proof' => $keyProof,
-        ]);
+            'key_proof_v2' => $keyProofV2,
+        ], fn ($v): bool => $v !== null));
     }
 }

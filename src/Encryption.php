@@ -12,18 +12,30 @@ use RuntimeException;
  * packages/sdk-go encryption.go). A key is a RAW string, padded/truncated to 32
  * bytes for AES-256-GCM; wire format is base64(IV[12] + ciphertext + tag[16]).
  *
- * Two PBKDF2-HMAC-SHA256 derivations (both must match the other SDKs byte-for-byte):
- *  - data key:  over the RAW key (no padKey) -> 32-byte AES key.
- *  - key proof: over padKey(key) -> the stored verifier for client-managed keys.
+ * Must match the other SDKs byte-for-byte (tests/fixtures/key-proof-v2-vectors.json):
+ *  - data key:  PBKDF2-HMAC-SHA256 over the RAW key (no padKey) -> 32-byte AES key.
+ *  - key proof: "v2:" + base64(HMAC-SHA256(dataKey, "dotenv:key-proof:v2")).
  */
 final class Encryption
 {
     public const KEY_PROOF_ITERATIONS = 600000;
 
+    public const KEY_PROOF_PREFIX = 'v2:';
+
     /**
-     * Base64 PBKDF2 proof over the padded key. Used to verify a client-managed key.
+     * v2 key proof, one-way over the data key. Used to verify a client-managed key.
      */
     public function deriveKeyProof(string $key, string $saltB64, int $iterations): string
+    {
+        return self::KEY_PROOF_PREFIX.base64_encode(
+            hash_hmac('sha256', 'dotenv:key-proof:v2', $this->deriveDataKey($key, $saltB64, $iterations), true)
+        );
+    }
+
+    /**
+     * Pre-v2 proof format, still accepted for keys created before v2.
+     */
+    public function deriveLegacyKeyProof(string $key, string $saltB64, int $iterations): string
     {
         $salt = base64_decode($saltB64, true);
         if ($salt === false) {
@@ -37,11 +49,28 @@ final class Encryption
     }
 
     /**
-     * Constant-time check that a key matches a stored proof.
+     * Both proof formats to send on a write.
+     *
+     * @return array{legacy: string, v2: string}
+     */
+    public function deriveKeyProofs(string $key, string $saltB64, int $iterations): array
+    {
+        return [
+            'legacy' => $this->deriveLegacyKeyProof($key, $saltB64, $iterations),
+            'v2' => $this->deriveKeyProof($key, $saltB64, $iterations),
+        ];
+    }
+
+    /**
+     * Constant-time check that a key matches a stored proof in either format.
      */
     public function verifyKeyProof(string $key, string $saltB64, int $iterations, string $expectedProofB64): bool
     {
-        return hash_equals($expectedProofB64, $this->deriveKeyProof($key, $saltB64, $iterations));
+        $derived = str_starts_with($expectedProofB64, self::KEY_PROOF_PREFIX)
+            ? $this->deriveKeyProof($key, $saltB64, $iterations)
+            : $this->deriveLegacyKeyProof($key, $saltB64, $iterations);
+
+        return hash_equals($expectedProofB64, $derived);
     }
 
     /**

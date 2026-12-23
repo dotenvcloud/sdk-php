@@ -18,7 +18,7 @@ final class Secrets
      *
      * @return array<string, mixed>
      */
-    public function store(string $project, string $content, ?string $target = null, ?string $environment = null, ?string $keyProof = null, bool $noBackup = false): array
+    public function store(string $project, string $content, ?string $target = null, ?string $environment = null, ?string $keyProof = null, bool $noBackup = false, ?string $keyProofV2 = null): array
     {
         return $this->client->request('POST', "/api/v1/{$this->client->organization}/secrets/store", array_filter([
             'project' => $project,
@@ -26,6 +26,7 @@ final class Secrets
             'environment' => $environment,
             'content' => $content,
             'key_proof' => $keyProof,
+            'key_proof_v2' => $keyProofV2,
             'no_backup' => $noBackup ?: null,
         ], fn ($v): bool => $v !== null));
     }

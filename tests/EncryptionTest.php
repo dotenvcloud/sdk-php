@@ -19,9 +19,9 @@ final class EncryptionTest extends TestCase
     private const EXPECTED_PROOF = 't1blQrcqLOrq70tPts7ZMKO93Yb14kmiSEmfJ2yhLUU=';
     private const EXPECTED_DATA_KEY = '63b130/bcmRACdUDPor1auEY8TlSGiqtxAJOatrrznw=';
 
-    public function test_derive_key_proof_matches_vector(): void
+    public function test_derive_legacy_key_proof_matches_vector(): void
     {
-        $proof = (new Encryption())->deriveKeyProof(self::KEY, self::SALT, 600000);
+        $proof = (new Encryption())->deriveLegacyKeyProof(self::KEY, self::SALT, 600000);
         $this->assertSame(self::EXPECTED_PROOF, $proof);
     }
 
