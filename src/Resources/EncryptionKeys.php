@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace DotEnv\SDK\Resources;
 
 use DotEnv\SDK\Client;
+use DotEnv\SDK\Support\Json;
 
 /**
  * Encryption key descriptor, history and re-encryption.
@@ -22,7 +23,7 @@ final class EncryptionKeys
     {
         $result = $this->client->request('GET', "/api/v1/{$this->client->organization}/{$project}/encryption-key/history");
 
-        return (array) ($result['data'] ?? []);
+        return Json::objects($result['data'] ?? null);
     }
 
     /**
