@@ -8,6 +8,7 @@ use DotEnv\SDK\Exceptions\ApiException;
 use DotEnv\SDK\Resources\EncryptionKeys;
 use DotEnv\SDK\Resources\Secrets;
 use DotEnv\SDK\Resources\SecretVersions;
+use DotEnv\SDK\Support\Json;
 use GuzzleHttp\Client as HttpClient;
 use GuzzleHttp\Exception\GuzzleException;
 
@@ -70,17 +71,14 @@ final class Client
 
         $status = $response->getStatusCode();
         $raw = (string) $response->getBody();
-        $decoded = $raw === '' ? [] : json_decode($raw, true);
-        if (! is_array($decoded)) {
-            $decoded = []; // non-object JSON body (e.g. a bare string) — treat as empty
-        }
+        $decoded = Json::object($raw === '' ? [] : json_decode($raw, true));
 
         if ($status >= 400) {
             throw new ApiException(
-                (string) ($decoded['error'] ?? 'api_error'),
-                (string) ($decoded['message'] ?? 'API request failed'),
+                Json::string($decoded['error'] ?? null, 'api_error'),
+                Json::string($decoded['message'] ?? null, 'API request failed'),
                 $status,
-                (array) ($decoded['details'] ?? []),
+                Json::object($decoded['details'] ?? null),
             );
         }
 

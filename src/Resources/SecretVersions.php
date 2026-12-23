@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace DotEnv\SDK\Resources;
 
 use DotEnv\SDK\Client;
+use DotEnv\SDK\Support\Json;
 
 /**
  * Secret backup/version history.
@@ -73,6 +74,8 @@ final class SecretVersions
             'confirmed' => true,
         ], fn ($v): bool => $v !== null));
 
-        return (int) ($result['data']['purged_count'] ?? 0);
+        $count = Json::object($result['data'] ?? null)['purged_count'] ?? 0;
+
+        return is_int($count) ? $count : 0;
     }
 }
