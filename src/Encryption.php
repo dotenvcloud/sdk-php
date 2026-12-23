@@ -28,7 +28,7 @@ final class Encryption
     public function deriveKeyProof(string $key, string $saltB64, int $iterations): string
     {
         return self::KEY_PROOF_PREFIX.base64_encode(
-            hash_hmac('sha256', 'dotenv:key-proof:v2', $this->deriveDataKey($key, $saltB64, $iterations), true)
+            hash_hmac('sha256', 'dotenv:key-proof:v2', $this->deriveDataKey($key, $saltB64, $iterations), true),
         );
     }
 
