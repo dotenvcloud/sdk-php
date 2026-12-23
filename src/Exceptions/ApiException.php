@@ -22,6 +22,8 @@ class ApiException extends RuntimeException
 
     public const KEY_PROOF_REQUIRED = 'key_proof_required';
 
+    public const KEY_PROOF_CLIENT_OUTDATED = 'key_proof_client_outdated';
+
     public const KEY_VERSION_CONFLICT = 'key_version_conflict';
 
     public const CONTENT_REQUIRED_FOR_OLD_KEY = 'content_required_for_old_key';
