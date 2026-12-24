@@ -26,6 +26,7 @@ final class Client
     private readonly HttpClient $http;
 
     public function __construct(
+        #[\SensitiveParameter]
         private readonly string $apiKey,
         public readonly string $organization,
         string $baseUrl = 'https://api.dotenv.cloud',
@@ -41,6 +42,17 @@ final class Client
         $this->secrets = new Secrets($this);
         $this->secretVersions = new SecretVersions($this);
         $this->encryptionKeys = new EncryptionKeys($this);
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function __debugInfo(): array
+    {
+        return [
+            'organization' => $this->organization,
+            'apiKey' => '[redacted]',
+        ];
     }
 
     /**
