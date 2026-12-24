@@ -14,12 +14,13 @@ $client = new Client(
     organization: '01J...',              // organization ULID
     // baseUrl: 'https://api.dotenv.cloud',
     // timeout: 30.0,                    // seconds, for the default HTTP client
+    // maxRetries: 2,                    // retries for 429, and 502/503/504 or transport errors on GET/HEAD
 );
 ```
 
 A preconfigured `GuzzleHttp\Client` can be passed as `http:`. It must set `http_errors => false`.
 
-Every call returns the decoded JSON (or `void`/`int` as noted) and throws `ApiException` on failure.
+Every call returns the decoded JSON (or `void`/`int` as noted) and throws `ApiException` on failure. A 429 is retried for any method, and a 502/503/504 or transport error for GET and HEAD only, honouring `Retry-After` up to 30 seconds.
 
 ## Resources
 
@@ -27,6 +28,7 @@ Every call returns the decoded JSON (or `void`/`int` as noted) and throws `ApiEx
 
 | Method | Request |
 |---|---|
+| `get($project, $target, $environment)` | `GET /api/v1/{org}/{project}[/{target}[/{environment}]]/secrets`, each level's stored content |
 | `store($project, $content, $target, $environment, $keyProof, $noBackup, $keyProofV2)` | `POST /api/v1/{org}/secrets/store` |
 | `delete($project, $target, $environment, $noBackup)` | `POST /api/v1/{org}/secrets/delete` |
 
@@ -39,13 +41,14 @@ Every call returns the decoded JSON (or `void`/`int` as noted) and throws `ApiEx
 | `list($project, $target, $environment, $page = 1, $perPage = 25)` | `POST /api/v1/{org}/secrets/versions` |
 | `get($versionId)` | `GET /api/v1/{org}/secrets/versions/{id}` |
 | `restore($versionId, $content, $keyProof, $keyProofV2)` | `POST /api/v1/{org}/secrets/versions/{id}/restore` |
-| `delete($versionId)` | `DELETE /api/v1/{org}/secrets/versions/{id}` |
+| `delete($versionId, $force = false)` | `DELETE /api/v1/{org}/secrets/versions/{id}`; `force` deletes a `version_protected` version |
 | `purgeHistory($project, $target, $environment, $scope = 'level')` | `POST /api/v1/{org}/secrets/versions/purge`, returns the number purged |
 
 ### `$client->encryptionKeys`
 
 | Method | Request |
 |---|---|
+| `get($project)` | `GET /api/v1/{org}/{project}/encryption-key`: `key` (server-managed) or `key_check_salt` and `key_check_iterations` (client-managed) |
 | `history($project)` | `GET /api/v1/{org}/{project}/encryption-key/history` |
 | `rotate($project, $historyPolicy)` | `POST /api/v1/{org}/{project}/encryption-key/rotate` (`'keep'` or `'re_encrypt'`) |
 | `pendingReencrypt($project, $limit = 50)` | `POST /api/v1/{org}/{project}/secrets/re-encrypt-history/pending` |
@@ -86,7 +89,13 @@ $proofs = $crypto->deriveKeyProofs($clientKey, $saltB64, $iterations);
 $client->secrets->store('my-project', $ciphertext, keyProof: $proofs['legacy'], keyProofV2: $proofs['v2']);
 ```
 
-The salt and iteration count come from the project's encryption-key descriptor.
+The salt and iteration count come from the project's encryption-key descriptor:
+
+```php
+$descriptor = $client->encryptionKeys->get('my-project');
+$saltB64 = $descriptor['key_check_salt'];
+$iterations = $descriptor['key_check_iterations'];
+```
 
 ## Development
 
