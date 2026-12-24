@@ -30,10 +30,12 @@ final class Client
         public readonly string $organization,
         string $baseUrl = 'https://api.dotenv.cloud',
         ?HttpClient $http = null,
+        float $timeout = 30.0,
     ) {
         $this->http = $http ?? new HttpClient([
             'base_uri' => rtrim($baseUrl, '/').'/',
             'http_errors' => false,
+            'timeout' => $timeout,
         ]);
 
         $this->secrets = new Secrets($this);
@@ -71,7 +73,8 @@ final class Client
 
         $status = $response->getStatusCode();
         $raw = (string) $response->getBody();
-        $decoded = Json::object($raw === '' ? [] : json_decode($raw, true));
+        $json = $raw === '' ? [] : json_decode($raw, true);
+        $decoded = Json::object($json);
 
         if ($status >= 400) {
             throw new ApiException(
@@ -80,6 +83,10 @@ final class Client
                 $status,
                 Json::object($decoded['details'] ?? null),
             );
+        }
+
+        if (! is_array($json)) {
+            throw new ApiException(ApiException::INVALID_RESPONSE, 'API returned a response that is not JSON', $status);
         }
 
         return $decoded;
