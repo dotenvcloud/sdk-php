@@ -57,9 +57,13 @@ final class SecretVersions
         return $this->client->request('POST', "/api/v1/{$this->client->organization}/secrets/versions/{$versionId}/restore", $body ?: null);
     }
 
-    public function delete(int|string $versionId): void
+    /**
+     * Pass $force to delete a version the server reports as version_protected.
+     */
+    public function delete(int|string $versionId, bool $force = false): void
     {
-        $this->client->request('DELETE', "/api/v1/{$this->client->organization}/secrets/versions/{$versionId}");
+        $query = $force ? '?force=1' : '';
+        $this->client->request('DELETE', "/api/v1/{$this->client->organization}/secrets/versions/{$versionId}{$query}");
     }
 
     /**
