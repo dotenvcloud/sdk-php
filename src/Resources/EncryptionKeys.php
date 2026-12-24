@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace DotEnv\SDK\Resources;
 
 use DotEnv\SDK\Client;
+use DotEnv\SDK\Exceptions\ApiException;
 use DotEnv\SDK\Support\Json;
 
 /**
@@ -13,6 +14,26 @@ use DotEnv\SDK\Support\Json;
 final class EncryptionKeys
 {
     public function __construct(private readonly Client $client) {}
+
+    /**
+     * The project's active key descriptor: the key for server-managed projects,
+     * key_check_salt and key_check_iterations for client-managed ones.
+     *
+     * @return array<string, mixed>
+     */
+    public function get(string $project): array
+    {
+        $result = $this->client->request('GET', "/api/v1/{$this->client->organization}/{$project}/encryption-key");
+        $data = Json::object($result['data'] ?? null);
+        $content = Json::object($data['attributes'] ?? null)['content'] ?? null;
+        $descriptor = is_string($content) ? json_decode($content, true) : null;
+
+        if (! is_array($descriptor)) {
+            throw new ApiException(ApiException::INVALID_RESPONSE, 'encryption key descriptor is not JSON', 200);
+        }
+
+        return array_filter(['id' => $data['id'] ?? null], fn ($v): bool => $v !== null) + Json::object($descriptor['key'] ?? null);
+    }
 
     /**
      * List the project's key version history (newest first).
