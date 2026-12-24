@@ -75,6 +75,12 @@ try {
 - `request_failed` when the request could not be sent;
 - `invalid_response` when a successful response is not JSON.
 
+Three subclasses of `ApiException` carry extra properties:
+
+- `PlanLimitExceededException` (402 `plan_limit_exceeded`): `resource` and `upgradeUrl`, each `null` when the server sends none;
+- `PaymentOverdueException` (402 `payment_overdue`): `payUrl`, the link to the overdue invoice;
+- `ForbiddenException` (any 403): `requiredPermission`, the permission the request needs, or `null` when the server sends none.
+
 ## Encryption
 
 `DotEnv\SDK\Encryption` implements the platform's AES-256-GCM helpers with OpenSSL. Ciphertext is `base64(IV[12] + ciphertext + tag[16])`.

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace DotEnv\SDK\Exceptions;
 
+use DotEnv\SDK\Support\Json;
 use RuntimeException;
 
 /**
@@ -33,6 +34,12 @@ class ApiException extends RuntimeException
     /** Version is outside the organization plan's history retention window. */
     public const VERSION_LOCKED = 'version_locked';
 
+    public const PLAN_LIMIT_EXCEEDED = 'plan_limit_exceeded';
+
+    public const PAYMENT_OVERDUE = 'payment_overdue';
+
+    public const INSUFFICIENT_PERMISSIONS = 'insufficient_permissions';
+
     public const NOT_FOUND = 'not_found';
 
     public const REQUEST_FAILED = 'request_failed';
@@ -49,5 +56,40 @@ class ApiException extends RuntimeException
         public readonly array $details = [],
     ) {
         parent::__construct($message !== '' ? $message : $errorCode);
+    }
+
+    /**
+     * @param  array<string, mixed>  $body
+     */
+    public static function fromResponse(int $status, array $body): self
+    {
+        $code = Json::string($body['error'] ?? null, 'api_error');
+        $message = Json::string($body['message'] ?? null, 'API request failed');
+
+        return match (true) {
+            $status === 402 && $code === self::PLAN_LIMIT_EXCEEDED => new PlanLimitExceededException(
+                $message,
+                self::optionalString($body, 'resource'),
+                self::optionalString($body, 'upgrade_url'),
+            ),
+            $status === 402 && $code === self::PAYMENT_OVERDUE => new PaymentOverdueException($message, self::optionalString($body, 'pay_url')),
+            $status === 403 => new ForbiddenException(
+                $code,
+                $message,
+                Json::object($body['details'] ?? null),
+                self::optionalString($body, 'required_permission'),
+            ),
+            default => new self($code, $message, $status, Json::object($body['details'] ?? null)),
+        };
+    }
+
+    /**
+     * @param  array<string, mixed>  $body
+     */
+    private static function optionalString(array $body, string $key): ?string
+    {
+        $value = $body[$key] ?? null;
+
+        return is_string($value) && $value !== '' ? $value : null;
     }
 }
