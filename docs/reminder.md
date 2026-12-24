@@ -7,7 +7,7 @@
 ## PHP Standards
 - **PSR-12**: Coding style standard
 - **PSR-4**: Autoloading standard
-- PHP 8.1+ features and type declarations
+- PHP 8.3+ features and type declarations
 - Composer package structure compliance
 
 ## SDK Design Principles
