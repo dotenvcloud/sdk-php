@@ -37,6 +37,8 @@ class ApiException extends RuntimeException
 
     public const REQUEST_FAILED = 'request_failed';
 
+    public const INVALID_RESPONSE = 'invalid_response';
+
     /**
      * @param  array<string, mixed>  $details
      */
