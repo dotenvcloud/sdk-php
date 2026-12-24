@@ -86,9 +86,7 @@ final class Client
 
                     continue;
                 }
-                // With http_errors disabled, anything thrown here is a transport
-                // failure (ConnectException etc., which does NOT extend
-                // RequestException) — wrap it so callers catch ApiException uniformly.
+                // http_errors is disabled, so only transport errors throw.
                 throw new ApiException('request_failed', $e->getMessage());
             }
 
