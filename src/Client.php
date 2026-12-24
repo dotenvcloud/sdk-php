@@ -105,12 +105,7 @@ final class Client
         $decoded = Json::object($json);
 
         if ($status >= 400) {
-            throw new ApiException(
-                Json::string($decoded['error'] ?? null, 'api_error'),
-                Json::string($decoded['message'] ?? null, 'API request failed'),
-                $status,
-                Json::object($decoded['details'] ?? null),
-            );
+            throw ApiException::fromResponse($status, $decoded);
         }
 
         if (! is_array($json)) {
