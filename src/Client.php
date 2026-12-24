@@ -9,6 +9,7 @@ use DotEnv\SDK\Resources\EncryptionKeys;
 use DotEnv\SDK\Resources\Secrets;
 use DotEnv\SDK\Resources\SecretVersions;
 use DotEnv\SDK\Support\Json;
+use DotEnv\SDK\Support\RetryPolicy;
 use GuzzleHttp\Client as HttpClient;
 use GuzzleHttp\Exception\GuzzleException;
 
@@ -31,6 +32,7 @@ final class Client
         string $baseUrl = 'https://api.dotenv.cloud',
         ?HttpClient $http = null,
         float $timeout = 30.0,
+        private readonly int $maxRetries = 2,
     ) {
         $this->http = $http ?? new HttpClient([
             'base_uri' => rtrim($baseUrl, '/').'/',
@@ -62,13 +64,29 @@ final class Client
             $options['json'] = $body;
         }
 
-        try {
-            $response = $this->http->request($method, ltrim($uri, '/'), $options);
-        } catch (GuzzleException $e) {
-            // With http_errors disabled, anything thrown here is a transport
-            // failure (ConnectException etc., which does NOT extend
-            // RequestException) — wrap it so callers catch ApiException uniformly.
-            throw new ApiException('request_failed', $e->getMessage());
+        for ($attempt = 0; ; $attempt++) {
+            $canRetry = $attempt < $this->maxRetries;
+            try {
+                $response = $this->http->request($method, ltrim($uri, '/'), $options);
+            } catch (GuzzleException $e) {
+                if ($canRetry && RetryPolicy::retriesNetworkError($method)) {
+                    usleep(RetryPolicy::delayMs($attempt, '') * 1000);
+
+                    continue;
+                }
+                // With http_errors disabled, anything thrown here is a transport
+                // failure (ConnectException etc., which does NOT extend
+                // RequestException) — wrap it so callers catch ApiException uniformly.
+                throw new ApiException('request_failed', $e->getMessage());
+            }
+
+            if ($canRetry && RetryPolicy::retriesStatus($method, $response->getStatusCode())) {
+                usleep(RetryPolicy::delayMs($attempt, $response->getHeaderLine('Retry-After')) * 1000);
+
+                continue;
+            }
+
+            break;
         }
 
         $status = $response->getStatusCode();
