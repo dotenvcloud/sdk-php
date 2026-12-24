@@ -5,31 +5,32 @@ declare(strict_types=1);
 namespace DotEnv\SDK\Support;
 
 /**
- * A 429 is retried for any method; 502/503/504 and network errors only for
- * GET and HEAD, so a write is never sent twice.
+ * A 429 is retried for any method; 500/502/503/504 and network errors only for
+ * idempotent methods, so a POST or PATCH is never sent twice.
  */
 final class RetryPolicy
 {
-    private const SAFE_METHODS = ['GET', 'HEAD'];
+    private const IDEMPOTENT_METHODS = ['GET', 'HEAD', 'OPTIONS', 'PUT', 'DELETE'];
 
-    private const UNAVAILABLE_STATUSES = [502, 503, 504];
+    private const SERVER_ERROR_STATUSES = [500, 502, 503, 504];
 
     private const MAX_DELAY_MS = 30000;
 
     public static function retriesStatus(string $method, int $status): bool
     {
         return $status === 429
-            || (self::isSafe($method) && in_array($status, self::UNAVAILABLE_STATUSES, true));
+            || (self::isIdempotent($method) && in_array($status, self::SERVER_ERROR_STATUSES, true));
     }
 
     public static function retriesNetworkError(string $method): bool
     {
-        return self::isSafe($method);
+        return self::isIdempotent($method);
     }
 
     public static function delayMs(int $attempt, string $retryAfter): int
     {
-        $backoff = 500 * 2 ** $attempt;
+        $base = 1000 * 2 ** $attempt;
+        $backoff = min($base + random_int(0, intdiv($base, 4)), self::MAX_DELAY_MS);
         $retryAfter = trim($retryAfter);
 
         if (is_numeric($retryAfter)) {
@@ -43,8 +44,8 @@ final class RetryPolicy
         return max(0, min($ms, self::MAX_DELAY_MS));
     }
 
-    private static function isSafe(string $method): bool
+    private static function isIdempotent(string $method): bool
     {
-        return in_array(strtoupper($method), self::SAFE_METHODS, true);
+        return in_array(strtoupper($method), self::IDEMPOTENT_METHODS, true);
     }
 }

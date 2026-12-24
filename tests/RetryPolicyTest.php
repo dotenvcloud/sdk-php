@@ -15,19 +15,25 @@ final class RetryPolicyTest extends TestCase
         $this->assertTrue(RetryPolicy::retriesStatus('GET', 429));
     }
 
-    public function test_unavailable_responses_are_retried_only_for_safe_methods(): void
+    public function test_server_errors_are_retried_only_for_idempotent_methods(): void
     {
-        $this->assertTrue(RetryPolicy::retriesStatus('GET', 503));
-        $this->assertTrue(RetryPolicy::retriesStatus('head', 502));
+        foreach (['GET', 'head', 'OPTIONS', 'PUT', 'DELETE'] as $method) {
+            foreach ([500, 502, 503, 504] as $status) {
+                $this->assertTrue(RetryPolicy::retriesStatus($method, $status), "{$method} {$status}");
+            }
+        }
         $this->assertFalse(RetryPolicy::retriesStatus('POST', 503));
-        $this->assertFalse(RetryPolicy::retriesStatus('DELETE', 504));
-        $this->assertFalse(RetryPolicy::retriesStatus('GET', 500));
+        $this->assertFalse(RetryPolicy::retriesStatus('PATCH', 500));
+        $this->assertFalse(RetryPolicy::retriesStatus('GET', 501));
     }
 
-    public function test_network_errors_are_retried_only_for_safe_methods(): void
+    public function test_network_errors_are_retried_only_for_idempotent_methods(): void
     {
-        $this->assertTrue(RetryPolicy::retriesNetworkError('GET'));
+        foreach (['GET', 'HEAD', 'OPTIONS', 'PUT', 'DELETE'] as $method) {
+            $this->assertTrue(RetryPolicy::retriesNetworkError($method), $method);
+        }
         $this->assertFalse(RetryPolicy::retriesNetworkError('POST'));
+        $this->assertFalse(RetryPolicy::retriesNetworkError('PATCH'));
     }
 
     public function test_retry_after_seconds_are_capped_at_thirty_seconds(): void
@@ -42,10 +48,11 @@ final class RetryPolicyTest extends TestCase
         $this->assertSame(0, RetryPolicy::delayMs(0, 'Wed, 21 Oct 2015 07:28:00 GMT'));
     }
 
-    public function test_without_retry_after_the_delay_backs_off(): void
+    public function test_without_retry_after_the_delay_backs_off_from_one_second_with_jitter(): void
     {
-        $this->assertSame(500, RetryPolicy::delayMs(0, ''));
-        $this->assertSame(1000, RetryPolicy::delayMs(1, ''));
-        $this->assertSame(500, RetryPolicy::delayMs(0, 'soon'));
+        $this->assertThat(RetryPolicy::delayMs(0, ''), $this->logicalAnd($this->greaterThanOrEqual(1000), $this->lessThanOrEqual(1250)));
+        $this->assertThat(RetryPolicy::delayMs(1, ''), $this->logicalAnd($this->greaterThanOrEqual(2000), $this->lessThanOrEqual(2500)));
+        $this->assertThat(RetryPolicy::delayMs(0, 'soon'), $this->logicalAnd($this->greaterThanOrEqual(1000), $this->lessThanOrEqual(1250)));
+        $this->assertSame(30000, RetryPolicy::delayMs(10, ''));
     }
 }
