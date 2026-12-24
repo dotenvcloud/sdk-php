@@ -33,7 +33,7 @@ final class Client
         string $baseUrl = 'https://api.dotenv.cloud',
         ?HttpClient $http = null,
         float $timeout = 30.0,
-        private readonly int $maxRetries = 2,
+        private readonly int $maxRetries = 3,
     ) {
         $this->http = $http ?? new HttpClient([
             'base_uri' => rtrim($baseUrl, '/').'/',

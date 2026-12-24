@@ -65,9 +65,9 @@ final class ClientRetryTest extends TestCase
         $this->assertSame(['ok' => true], $client->request('POST', 'x', []));
     }
 
-    public function test_gives_up_after_two_retries(): void
+    public function test_gives_up_after_three_retries(): void
     {
-        $client = $this->client(self::unavailable(502), self::unavailable(503), self::unavailable(504), new Response(200, [], '{}'));
+        $client = $this->client(self::unavailable(500), self::unavailable(502), self::unavailable(503), self::unavailable(504), new Response(200, [], '{}'));
 
         try {
             $client->request('GET', 'x');

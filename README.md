@@ -14,13 +14,15 @@ $client = new Client(
     organization: '01J...',              // organization ULID
     // baseUrl: 'https://api.dotenv.cloud',
     // timeout: 30.0,                    // seconds, for the default HTTP client
-    // maxRetries: 2,                    // retries for 429, and 502/503/504 or transport errors on GET/HEAD
+    // maxRetries: 3,                    // see "Retries" below
 );
 ```
 
 A preconfigured `GuzzleHttp\Client` can be passed as `http:`. It must set `http_errors => false`.
 
-Every call returns the decoded JSON (or `void`/`int` as noted) and throws `ApiException` on failure. A 429 is retried for any method, and a 502/503/504 or transport error for GET and HEAD only, honouring `Retry-After` up to 30 seconds.
+Every call returns the decoded JSON (or `void`/`int` as noted) and throws `ApiException` on failure.
+
+**Retries** (the same policy as the Go and JavaScript SDKs): a 429 is retried for any method, honouring `Retry-After` up to 30 seconds. A 500/502/503/504 or a transport error is retried only for GET, HEAD, OPTIONS, PUT and DELETE, never POST or PATCH, with exponential backoff (1s, 2s, 4s, plus jitter). Up to 3 retries; `maxRetries: 0` turns them off.
 
 ## Resources
 
