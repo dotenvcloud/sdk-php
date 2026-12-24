@@ -329,7 +329,7 @@ class TestCase extends PHPUnit\Framework\TestCase
 - Meaningful variable names
 
 ### Dependencies
-- PHP 8.1+ (minimum)
+- PHP 8.3+ (minimum)
 - guzzlehttp/guzzle ^7.0
 - ext-openssl
 - ext-json
