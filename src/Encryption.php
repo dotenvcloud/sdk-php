@@ -49,6 +49,23 @@ final class Encryption
     }
 
     /**
+     * A random 16-byte salt and the matching v2 proof, to establish a client-managed
+     * key (project create or client key rotation).
+     *
+     * @return array{salt: string, proof: string, iterations: int}
+     */
+    public function generateKeyProof(string $key): array
+    {
+        $salt = base64_encode(random_bytes(16));
+
+        return [
+            'salt' => $salt,
+            'proof' => $this->deriveKeyProof($key, $salt, self::KEY_PROOF_ITERATIONS),
+            'iterations' => self::KEY_PROOF_ITERATIONS,
+        ];
+    }
+
+    /**
      * Both proof formats to send on a write.
      *
      * @return array{legacy: string, v2: string}

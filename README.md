@@ -196,16 +196,16 @@ $proofs = $crypto->deriveKeyProofs($clientKey, $descriptor['key_check_salt'], $d
 $client->secrets->store('my-project', $ciphertext, keyProof: $proofs['legacy'], keyProofV2: $proofs['v2']);
 ```
 
-To create a client-managed project, pick a random salt and send the v2 proof:
+To create a client-managed project, `generateKeyProof($clientKey)` returns a random `salt`, its v2 `proof` and the `iterations`:
 
 ```php
-$salt = base64_encode(random_bytes(16));
+$setup = $crypto->generateKeyProof($clientKey);
 $client->projects->create(
     'my-project',
     storageMode: 'client',
-    keyCheck: $crypto->deriveKeyProof($clientKey, $salt, Encryption::KEY_PROOF_ITERATIONS),
-    keyCheckSalt: $salt,
-    keyCheckIterations: Encryption::KEY_PROOF_ITERATIONS,
+    keyCheck: $setup['proof'],
+    keyCheckSalt: $setup['salt'],
+    keyCheckIterations: $setup['iterations'],
 );
 ```
 
