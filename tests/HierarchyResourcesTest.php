@@ -37,7 +37,7 @@ final class HierarchyResourcesTest extends TestCase
         $projects = $client->projects->list();
 
         $this->assertSame(['GET /api/v1/o/projects'], $this->sentRequests());
-        $this->assertSame([['id' => 7, 'name' => 'App', 'slug' => 'app', 'encryption_type' => 'server', 'target_count' => 2]], $projects);
+        $this->assertSame([['id' => '7', 'name' => 'App', 'slug' => 'app', 'encryption_type' => 'server', 'target_count' => 2]], $projects);
     }
 
     public function test_projects_get_takes_the_resource_id(): void
@@ -150,7 +150,7 @@ final class HierarchyResourcesTest extends TestCase
             'PATCH /api/v1/o/app/staging',
             'DELETE /api/v1/o/app/stage',
         ], $this->sentRequests());
-        $this->assertSame([['id' => 3, 'name' => 'Production', 'slug' => 'production']], $list);
+        $this->assertSame([['id' => '3', 'name' => 'Production', 'slug' => 'production']], $list);
         $this->assertSame(['id' => '3', 'slug' => 'production', 'environment_count' => 1], $one);
         $this->assertSame(['name' => 'Staging', 'description' => 'Pre-release'], $this->sentBody(2));
         $this->assertSame(['id' => '4', 'name' => 'Staging'], $created);
@@ -190,7 +190,7 @@ final class HierarchyResourcesTest extends TestCase
             'PATCH /api/v1/o/app/production/web',
             'DELETE /api/v1/o/app/production/web-old',
         ], $this->sentRequests());
-        $this->assertSame([['id' => 9, 'name' => 'API', 'slug' => 'api', 'status' => 'active']], $list);
+        $this->assertSame([['id' => '9', 'name' => 'API', 'slug' => 'api', 'status' => 'active']], $list);
         $this->assertSame(['id' => '9', 'slug' => 'api', 'is_production' => true], $one);
         $this->assertSame(['name' => 'Web', 'status' => 'active', 'description' => 'Frontend'], $this->sentBody(2));
         $this->assertSame(['id' => '10', 'name' => 'Web'], $created);

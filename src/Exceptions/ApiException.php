@@ -9,8 +9,8 @@ use DotEnv\SDK\Support\RetryPolicy;
 use RuntimeException;
 
 /**
- * Wraps an API error response (the F-19 envelope: {error, message, details}).
- * The machine codes mirror the Go SDK's sentinel map.
+ * Wraps an API error response ({error, message, details}). The machine codes
+ * mirror the Go SDK's sentinel map.
  */
 class ApiException extends RuntimeException
 {

@@ -41,7 +41,7 @@ final class Json
     }
 
     /**
-     * A JSON:API resource object flattened to its attributes plus its id.
+     * A JSON:API resource object flattened to its attributes plus its id, as a string.
      *
      * @return array<string, mixed>
      */
@@ -50,7 +50,9 @@ final class Json
         $object = self::object($value);
         $attributes = self::object($object['attributes'] ?? null);
 
-        return array_key_exists('id', $object) ? ['id' => $object['id']] + $attributes : $attributes;
+        $id = $object['id'] ?? $attributes['id'] ?? null;
+
+        return is_string($id) || is_int($id) ? ['id' => (string) $id] + $attributes : $attributes;
     }
 
     /**

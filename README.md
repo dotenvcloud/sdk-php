@@ -22,7 +22,7 @@ $client = new Client(
 
 Every request sends `User-Agent: dotenv-php-sdk/<version>` (`dev` when the installed version is not a release). Org-scoped calls throw a `ValidationException` before sending anything when the client's `organization` is empty.
 
-Every call returns the decoded JSON (or `void`/`int` as noted) and throws `ApiException` on failure. JSON:API resources (projects, targets, environments, organizations, the user) are returned flattened: the resource's attributes plus its `id`.
+Every call returns the decoded JSON (or `void`/`int` as noted) and throws `ApiException` on failure. JSON:API resources (projects, targets, environments, organizations, the user) are returned flattened: the resource's attributes plus its `id` as a string.
 
 **Retries**: a 429 is retried for any method, honouring `Retry-After` up to 30 seconds. A 500/502/503/504 or a transport error is retried only for GET, HEAD, OPTIONS, PUT and DELETE, never POST or PATCH, with exponential backoff (1s, 2s, 4s, plus jitter). A `Retry-After` header on a retried 5xx is honoured too. Up to 3 retries; `maxRetries: 0` turns them off.
 
@@ -39,7 +39,7 @@ Every call returns the decoded JSON (or `void`/`int` as noted) and throws `ApiEx
 
 `$content` is the level's content as stored: encrypt it first (see Encryption), and for client-managed projects pass the key proofs. An empty `$target` or `$environment` is not sent.
 
-`retrieve` with `'decrypt'` has the server decrypt a server-managed project; `data.attributes.content` holds the merged content when `$merge` is `'true'` or `'both'`, and `data.attributes.levels` the individual levels otherwise.
+`retrieve` with `'decrypt'` has the server decrypt a server-managed project; `data.attributes.content` holds the merged content when `$merge` is `'true'` or `'both'`, and `data.attributes.levels` the individual levels when it is `'false'` or `'both'`.
 
 ### `$client->secretVersions`
 
