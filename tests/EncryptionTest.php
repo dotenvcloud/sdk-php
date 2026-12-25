@@ -9,8 +9,8 @@ use PHPUnit\Framework\TestCase;
 
 /**
  * Cross-language crypto vectors. The expected proof/data-key values are produced
- * by the authoritative implementation (apps/web App\Services\EncryptionService)
- * and are identical across the Go, JS and PHP SDKs.
+ * by the platform's server implementation and are identical across the Go, JS
+ * and PHP SDKs.
  */
 final class EncryptionTest extends TestCase
 {
