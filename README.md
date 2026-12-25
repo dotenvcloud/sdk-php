@@ -2,7 +2,9 @@
 
 PHP client for the [DotEnv](https://dotenv.cloud) API, with the platform's client-side encryption helpers. Requires PHP 8.3+ with `ext-json` and `ext-openssl`.
 
-The package is not published to Packagist yet. Install it from this repository with a Composer `vcs` repository entry, or from a local checkout with a `path` entry.
+```bash
+composer require dotenvcloud/sdk
+```
 
 ## Client
 
@@ -11,18 +13,20 @@ use DotEnv\SDK\Client;
 
 $client = new Client(
     apiKey: getenv('DOTENV_API_KEY'),
-    organization: '01J...',              // organization ULID
+    organization: '01j...',              // organization ULID, lowercase
     // baseUrl: 'https://api.dotenv.cloud',
     // timeout: 30.0,                    // seconds, for the default HTTP client
     // maxRetries: 3,                    // see "Retries" below
 );
 ```
 
-A preconfigured `GuzzleHttp\Client` can be passed as `http:`. It must set `http_errors => false`.
+`baseUrl` must be an `http` or `https` URL with a host. A preconfigured `GuzzleHttp\Client` can be passed as `http:`; it must set `http_errors => false` and its own `base_uri`, and `baseUrl` and `timeout` then do not apply to it.
 
-Every call returns the decoded JSON (or `void`/`int` as noted) and throws `ApiException` on failure.
+Every request sends `User-Agent: dotenv-php-sdk/<version>` (`dev` when the installed version is not a release). Org-scoped calls throw a `ValidationException` before sending anything when the client's `organization` is empty.
 
-**Retries** (the same policy as the Go and JavaScript SDKs): a 429 is retried for any method, honouring `Retry-After` up to 30 seconds. A 500/502/503/504 or a transport error is retried only for GET, HEAD, OPTIONS, PUT and DELETE, never POST or PATCH, with exponential backoff (1s, 2s, 4s, plus jitter). Up to 3 retries; `maxRetries: 0` turns them off.
+Every call returns the decoded JSON (or `void`/`int` as noted) and throws `ApiException` on failure. JSON:API resources (projects, targets, environments, organizations, the user) are returned flattened: the resource's attributes plus its `id` as a string.
+
+**Retries**: a 429 is retried for any method, honouring `Retry-After` up to 30 seconds. A 500/502/503/504 or a transport error is retried only for GET, HEAD, OPTIONS, PUT and DELETE, never POST or PATCH, with exponential backoff (1s, 2s, 4s, plus jitter). A `Retry-After` header on a retried 5xx is honoured too. Up to 3 retries; `maxRetries: 0` turns them off. Because a DELETE is retried after a transport error, a delete whose first attempt succeeded can end in a `NotFoundException`.
 
 ## Resources
 
@@ -30,17 +34,20 @@ Every call returns the decoded JSON (or `void`/`int` as noted) and throws `ApiEx
 
 | Method | Request |
 |---|---|
-| `get($project, $target, $environment)` | `GET /api/v1/{org}/{project}[/{target}[/{environment}]]/secrets`, each level's stored content |
+| `get($project, $target, $environment)` | `GET /api/v1/{org}/{project}[/{target}[/{environment}]]/secrets`, each level's stored `content` and its secret `id` (older servers send no `id`) |
+| `retrieve($project, $target, $environment, $action = 'read', $merge)` | `POST /api/v1/{org}/secrets/retrieve`; `$action` is `'read'`, `'decrypt'` or `'key:retrieve'`, `$merge` (`'true'`, `'false'` or `'both'`) needs `'decrypt'` |
 | `store($project, $content, $target, $environment, $keyProof, $noBackup, $keyProofV2)` | `POST /api/v1/{org}/secrets/store` |
 | `delete($project, $target, $environment, $noBackup)` | `POST /api/v1/{org}/secrets/delete` |
 
-`$content` is the level's content as stored. For client-managed projects, encrypt it first (see Encryption) and pass the key proofs.
+`$content` is the level's content as stored: encrypt it first (see Encryption), and for client-managed projects pass the key proofs. An empty `$target` or `$environment` is not sent.
+
+`retrieve` with `'decrypt'` has the server decrypt a server-managed project; `data.attributes.content` holds the merged content when `$merge` is `'true'` or `'both'`, and `data.attributes.levels` the individual levels when it is `'false'` or `'both'`.
 
 ### `$client->secretVersions`
 
 | Method | Request |
 |---|---|
-| `list($project, $target, $environment, $page = 1, $perPage = 25)` | `POST /api/v1/{org}/secrets/versions` |
+| `list($project, $target, $environment, $page, $perPage)` | `POST /api/v1/{org}/secrets/versions`; without `$page`/`$perPage` the server's defaults apply (50 per page; this SDK used to send 25) |
 | `get($versionId)` | `GET /api/v1/{org}/secrets/versions/{id}` |
 | `restore($versionId, $content, $keyProof, $keyProofV2)` | `POST /api/v1/{org}/secrets/versions/{id}/restore` |
 | `delete($versionId, $force = false)` | `DELETE /api/v1/{org}/secrets/versions/{id}`; `force` deletes a `version_protected` version |
@@ -50,11 +57,76 @@ Every call returns the decoded JSON (or `void`/`int` as noted) and throws `ApiEx
 
 | Method | Request |
 |---|---|
-| `get($project)` | `GET /api/v1/{org}/{project}/encryption-key`: `key` (server-managed) or `key_check_salt` and `key_check_iterations` (client-managed) |
+| `get($project)` | `GET /api/v1/{org}/{project}/encryption-key`: `managed`, `version`, `key_check_salt` and `key_check_iterations` in both modes, plus `key` for server-managed projects |
 | `history($project)` | `GET /api/v1/{org}/{project}/encryption-key/history` |
 | `rotate($project, $historyPolicy)` | `POST /api/v1/{org}/{project}/encryption-key/rotate` (`'keep'` or `'re_encrypt'`) |
+| `rotateClientKeys($project, $secrets, $keyCheck, $keyCheckSalt, $keyCheckIterations, $historyPolicy)` | `POST /api/v1/{org}/{project}/secrets/rotate-client-keys`; returns `count`, `new_key_version`, `history_policy`, `reencrypt_progress_id` |
 | `pendingReencrypt($project, $limit = 50)` | `POST /api/v1/{org}/{project}/secrets/re-encrypt-history/pending` |
 | `submitReencrypted($project, $versions, $keyProof, $keyProofV2)` | `POST /api/v1/{org}/{project}/secrets/re-encrypt-history` |
+
+### `$client->projects`
+
+| Method | Request |
+|---|---|
+| `list()` | `GET /api/v1/{org}/projects` |
+| `get($project)` | `GET /api/v1/{org}/{project}` |
+| `create($name, $description, $secretFormat, $storageMode, $encryptionKey, $keyHint, $keyCheck, $keyCheckSalt, $keyCheckIterations)` | `POST /api/v1/{org}/projects` |
+| `update($project, $name, $description, $slug)` | `PATCH /api/v1/{org}/{project}`, only the given fields |
+| `delete($project)` | `DELETE /api/v1/{org}/{project}` |
+
+`$storageMode` is `'server'` (the default; the server generates the key unless `$encryptionKey` is given) or `'client'`. A client-managed project needs `$keyCheck`, `$keyCheckSalt` and `$keyCheckIterations` (see Encryption).
+
+### `$client->targets`
+
+| Method | Request |
+|---|---|
+| `list($project)` | `GET /api/v1/{org}/{project}/targets` |
+| `get($project, $target)` | `GET /api/v1/{org}/{project}/{target}` |
+| `create($project, $name, $description)` | `POST /api/v1/{org}/{project}/targets` |
+| `update($project, $target, $name, $description, $slug)` | `PATCH /api/v1/{org}/{project}/{target}`, only the given fields |
+| `delete($project, $target)` | `DELETE /api/v1/{org}/{project}/{target}` |
+
+### `$client->environments`
+
+| Method | Request |
+|---|---|
+| `list($project, $target)` | `GET /api/v1/{org}/{project}/{target}/environments` |
+| `get($project, $target, $environment)` | `GET /api/v1/{org}/{project}/{target}/{environment}` |
+| `create($project, $target, $name, $status, $description)` | `POST /api/v1/{org}/{project}/{target}/environments` |
+| `update($project, $target, $environment, $name, $status, $description, $slug)` | `PATCH /api/v1/{org}/{project}/{target}/{environment}`, only the given fields |
+| `delete($project, $target, $environment)` | `DELETE /api/v1/{org}/{project}/{target}/{environment}` |
+
+### `$client->organizations`
+
+Organizations are addressed by ULID. These calls do not use the client's `organization`.
+
+| Method | Request |
+|---|---|
+| `list()` | `GET /api/v1/organizations` |
+| `get($id)` | `GET /api/v1/organizations/{id}` |
+| `create($name)` | `POST /api/v1/organizations` |
+| `update($id, $name)` | `PATCH /api/v1/organizations/{id}` |
+| `delete($id)` | `DELETE /api/v1/organizations/{id}` |
+
+### `$client->apiKeys`
+
+Each call takes the organization ULID; an empty one throws a `ValidationException` before sending.
+
+| Method | Request |
+|---|---|
+| `list($organization, $page, $perPage)` | `GET /api/v1/organizations/{org}/api-keys`, one page of keys |
+| `create($organization, $name, $abilities, $expiresAt)` | `POST /api/v1/organizations/{org}/api-keys`; returns `name`, `token`, `abilities`, `expires_at` |
+| `update($organization, $keyId, $name)` | `PUT /api/v1/organizations/{org}/api-keys/{id}` |
+| `delete($organization, $keyId)` | `DELETE /api/v1/organizations/{org}/api-keys/{id}` |
+| `rotate($organization, $keyId)` | `POST /api/v1/organizations/{org}/api-keys/{id}/rotate`; returns the key's fields plus the new `token` |
+
+`$abilities` lists permission names, or `['*']` for all. `$expiresAt` is a date; without one the key does not expire. The full token is returned only by `create` and `rotate`.
+
+### `$client->user`
+
+| Method | Request |
+|---|---|
+| `get()` | `GET /api/v1/user`: the authenticated user's fields plus `organizations` (each with `id`, `ulid`, `name`, `slug`, `role`) |
 
 ## Errors
 
@@ -75,34 +147,101 @@ try {
 - `request_failed` when the request could not be sent;
 - `invalid_response` when a successful response is not JSON.
 
-Three subclasses of `ApiException` carry extra properties:
+- `organization_required` (a `ValidationException` with status 0) when an org-scoped call has no organization.
 
+Subclasses of `ApiException` by status; each keeps the server's machine code in `errorCode`, so `ApiException::` constants still match:
+
+- `UnauthorizedException` (401);
 - `PlanLimitExceededException` (402 `plan_limit_exceeded`): `resource` and `upgradeUrl`, each `null` when the server sends none;
 - `PaymentOverdueException` (402 `payment_overdue`): `payUrl`, the link to the overdue invoice;
-- `ForbiddenException` (any 403): `requiredPermission`, the permission the request needs, or `null` when the server sends none.
+- `ForbiddenException` (any 403): `requiredPermission`, the permission the request needs, or `null` when the server sends none;
+- `NotFoundException` (404);
+- `ConflictException` (409);
+- `ValidationException` (422, or 400 with field errors): `errors`, each field mapped to its list of messages;
+- `RateLimitedException` (429 after the retries): `retryAfter`, the server's `Retry-After` in seconds, or `null` when it sends none.
+
+```php
+use DotEnv\SDK\Exceptions\ValidationException;
+
+try {
+    $client->projects->create('');
+} catch (ValidationException $e) {
+    $e->errors; // ['name' => ['The name field is required.']]
+}
+```
 
 ## Encryption
 
 `DotEnv\SDK\Encryption` implements the platform's AES-256-GCM helpers with OpenSSL. Ciphertext is `base64(IV[12] + ciphertext + tag[16])`.
 
+Secrets are encrypted and decrypted on the client in both storage modes. The AES key is derived from the project key with PBKDF2, using the `key_check_salt` and `key_check_iterations` of the project's encryption-key descriptor. Only the source of the project key differs: for a server-managed project it is the descriptor's `key`; for a client-managed project it is the key you hold, which the server never sees.
+
 ```php
 use DotEnv\SDK\Encryption;
 
 $crypto = new Encryption();
-$dataKey = $crypto->deriveDataKey($clientKey, $saltB64, $iterations);
-$ciphertext = $crypto->encryptWithDataKey($content, $dataKey);
-$plaintext = $crypto->decryptWithDataKey($ciphertext, $dataKey);
+$descriptor = $client->encryptionKeys->get('my-project');
+$projectKey = $descriptor['key'] ?? $clientKey;   // server-managed: key from the descriptor
 
-$proofs = $crypto->deriveKeyProofs($clientKey, $saltB64, $iterations);
+$dataKey = $crypto->deriveDataKey($projectKey, $descriptor['key_check_salt'], $descriptor['key_check_iterations']);
+$plaintext = $crypto->decryptWithDataKey($levelContent, $dataKey);
+$ciphertext = $crypto->encryptWithDataKey($content, $dataKey);
+```
+
+A server-managed key whose descriptor has no `key_check_salt` is a legacy key: use the raw key with `encryptWithProjectKey($content, $key)` and `decryptWithProjectKey($ciphertext, $key)` instead. Do not use those for a key that has a salt; decryption fails.
+
+Writes to a client-managed project send key proofs, which let the server reject a wrong key without seeing it:
+
+```php
+$proofs = $crypto->deriveKeyProofs($clientKey, $descriptor['key_check_salt'], $descriptor['key_check_iterations']);
 $client->secrets->store('my-project', $ciphertext, keyProof: $proofs['legacy'], keyProofV2: $proofs['v2']);
 ```
 
-The salt and iteration count come from the project's encryption-key descriptor:
+To create a client-managed project, `generateKeyProof($clientKey)` returns a random `salt`, its v2 `proof` and the `iterations`:
 
 ```php
-$descriptor = $client->encryptionKeys->get('my-project');
-$saltB64 = $descriptor['key_check_salt'];
-$iterations = $descriptor['key_check_iterations'];
+$setup = $crypto->generateKeyProof($clientKey);
+$client->projects->create(
+    'my-project',
+    storageMode: 'client',
+    keyCheck: $setup['proof'],
+    keyCheckSalt: $setup['salt'],
+    keyCheckIterations: $setup['iterations'],
+);
+```
+
+To rotate a client-managed key, re-encrypt every current secret of the project under the new key and send the new key's proof. The rotation switches the whole project to the new key, so read every level: the project, each target and each environment. The server refuses a set that leaves out any of the project's secrets with a `ValidationException` on `secrets` and changes nothing; older servers rotated only the secrets sent and left the rest encrypted under the old key. Keep the old key until the rotation (and, with `'re_encrypt'`, the history move through `pendingReencrypt` and `submitReencrypted`) has finished. Each level's secret `id` comes from `secrets->get()`; older servers do not send it, and the example then stops.
+
+```php
+$project = 'my-project';
+$descriptor = $client->encryptionKeys->get($project);
+$oldKey = $crypto->deriveDataKey($oldClientKey, $descriptor['key_check_salt'], $descriptor['key_check_iterations']);
+$setup = $crypto->generateKeyProof($newClientKey);
+$newKey = $crypto->deriveDataKey($newClientKey, $setup['salt'], $setup['iterations']);
+
+$reads = [[$project]];
+foreach ($client->targets->list($project) as $target) {
+    $reads[] = [$project, $target['slug']];
+    foreach ($client->environments->list($project, $target['slug']) as $environment) {
+        $reads[] = [$project, $target['slug'], $environment['slug']];
+    }
+}
+
+$reencrypted = [];
+foreach ($reads as $read) {
+    foreach ($client->secrets->get(...$read)['data']['attributes']['levels'] ?? [] as $level) {
+        if (($level['content'] ?? '') === '') {
+            continue;
+        }
+        if (! isset($level['id'])) {
+            throw new RuntimeException('The server does not return secret ids; rotation is not possible yet.');
+        }
+        $plaintext = $crypto->decryptWithDataKey($level['content'], $oldKey);
+        $reencrypted[$level['id']] = ['id' => $level['id'], 'content' => $crypto->encryptWithDataKey($plaintext, $newKey)];
+    }
+}
+
+$client->encryptionKeys->rotateClientKeys($project, array_values($reencrypted), $setup['proof'], $setup['salt'], $setup['iterations'], 're_encrypt');
 ```
 
 ## Development

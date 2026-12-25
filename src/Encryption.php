@@ -8,9 +8,9 @@ use InvalidArgumentException;
 use RuntimeException;
 
 /**
- * Mirrors the platform crypto contract (apps/web App\Services\EncryptionService,
- * packages/sdk-go encryption.go). A key is a RAW string, padded/truncated to 32
- * bytes for AES-256-GCM; wire format is base64(IV[12] + ciphertext + tag[16]).
+ * Mirrors the platform crypto contract shared by the server and the Go SDK. A key
+ * is a RAW string, padded/truncated to 32 bytes for AES-256-GCM; wire format is
+ * base64(IV[12] + ciphertext + tag[16]).
  *
  * Must match the other SDKs byte-for-byte (tests/fixtures/key-proof-v2-vectors.json):
  *  - data key:  PBKDF2-HMAC-SHA256 over the RAW key (no padKey) -> 32-byte AES key.
@@ -46,6 +46,23 @@ final class Encryption
         }
 
         return base64_encode(hash_pbkdf2('sha256', $this->padKey($key), $salt, $iterations, 32, true));
+    }
+
+    /**
+     * A random 16-byte salt and the matching v2 proof, to establish a client-managed
+     * key (project create or client key rotation).
+     *
+     * @return array{salt: string, proof: string, iterations: int}
+     */
+    public function generateKeyProof(string $key): array
+    {
+        $salt = base64_encode(random_bytes(16));
+
+        return [
+            'salt' => $salt,
+            'proof' => $this->deriveKeyProof($key, $salt, self::KEY_PROOF_ITERATIONS),
+            'iterations' => self::KEY_PROOF_ITERATIONS,
+        ];
     }
 
     /**

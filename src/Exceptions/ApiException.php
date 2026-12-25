@@ -5,11 +5,12 @@ declare(strict_types=1);
 namespace DotEnv\SDK\Exceptions;
 
 use DotEnv\SDK\Support\Json;
+use DotEnv\SDK\Support\RetryPolicy;
 use RuntimeException;
 
 /**
- * Wraps an API error response (the F-19 envelope: {error, message, details}).
- * The machine codes mirror the Go SDK's sentinel map.
+ * Wraps an API error response ({error, message, details}). The machine codes
+ * mirror the Go SDK's sentinel map.
  */
 class ApiException extends RuntimeException
 {
@@ -46,6 +47,10 @@ class ApiException extends RuntimeException
 
     public const INVALID_RESPONSE = 'invalid_response';
 
+    public const ORGANIZATION_REQUIRED = 'organization_required';
+
+    public const INVALID_PATH_SEGMENT = 'invalid_path_segment';
+
     /**
      * @param  array<string, mixed>  $details
      */
@@ -61,26 +66,46 @@ class ApiException extends RuntimeException
     /**
      * @param  array<string, mixed>  $body
      */
-    public static function fromResponse(int $status, array $body): self
+    public static function fromResponse(int $status, array $body, string $retryAfter = ''): self
     {
         $code = Json::string($body['error'] ?? null, 'api_error');
         $message = Json::string($body['message'] ?? null, 'API request failed');
+        $details = Json::object($body['details'] ?? null);
+        $errors = self::fieldErrors($body['errors'] ?? null);
 
         return match (true) {
+            $status === 401 => new UnauthorizedException($code, $message, $details),
             $status === 402 && $code === self::PLAN_LIMIT_EXCEEDED => new PlanLimitExceededException(
                 $message,
                 self::optionalString($body, 'resource'),
                 self::optionalString($body, 'upgrade_url'),
             ),
             $status === 402 && $code === self::PAYMENT_OVERDUE => new PaymentOverdueException($message, self::optionalString($body, 'pay_url')),
-            $status === 403 => new ForbiddenException(
-                $code,
-                $message,
-                Json::object($body['details'] ?? null),
-                self::optionalString($body, 'required_permission'),
-            ),
-            default => new self($code, $message, $status, Json::object($body['details'] ?? null)),
+            $status === 403 => new ForbiddenException($code, $message, $details, self::optionalString($body, 'required_permission')),
+            $status === 404 => new NotFoundException($code, $message, $details),
+            $status === 409 => new ConflictException($code, $message, $details),
+            $status === 422 || ($status === 400 && $errors !== []) => new ValidationException($code, $message, $status, $details, $errors),
+            $status === 429 => new RateLimitedException($code, $message, $details, RetryPolicy::retryAfterSeconds($retryAfter)),
+            default => new self($code, $message, $status, $details),
         };
+    }
+
+    /**
+     * Laravel sends each field's messages as a list; a single string is accepted too.
+     *
+     * @return array<string, list<string>>
+     */
+    private static function fieldErrors(mixed $errors): array
+    {
+        $fields = [];
+        foreach (Json::object($errors) as $field => $messages) {
+            $list = array_values(array_filter(is_array($messages) ? $messages : [$messages], is_string(...)));
+            if ($list !== []) {
+                $fields[$field] = $list;
+            }
+        }
+
+        return $fields;
     }
 
     /**

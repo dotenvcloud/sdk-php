@@ -11,15 +11,15 @@
 - Composer package structure compliance
 
 ## SDK Design Principles
-- Simple, intuitive API interface to apps/web endpoints
+- Simple, intuitive API interface to the DotEnv API endpoints
 - Method chaining where appropriate
 - Clear exception handling with specific exception types
 - Comprehensive PHPDoc blocks
 
 ## API Client Requirements
-- HTTP client abstraction (Guzzle/PSR-18)
+- Guzzle HTTP client (injectable)
 - Automatic retry with exponential backoff
-- Request/response logging (without sensitive data)
+- No logging of requests, keys or secrets
 - Bearer token authentication
 
 ## Encryption Consistency

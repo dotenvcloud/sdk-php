@@ -24,7 +24,7 @@ jobs:
           php-version: ${{ matrix.php }}
           coverage: none
 
-      - run: composer validate
+      - run: composer validate --strict
 
       - run: composer install --no-interaction --no-progress
 

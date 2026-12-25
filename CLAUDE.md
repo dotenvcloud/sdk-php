@@ -13,24 +13,32 @@ PHP client for the DotEnv API plus the platform's client-side encryption helpers
 
 ```
 src/
-├── Client.php              # Client: Guzzle client, request(), error mapping
-├── Encryption.php          # PBKDF2 data key, AES-256-GCM, key proofs
-├── Exceptions/
-│   └── ApiException.php    # errorCode, status, details; code constants
+├── Client.php              # Client: Guzzle client, request(), organizationPath(), User-Agent
+├── Encryption.php          # PBKDF2 data key, AES-256-GCM, key proofs, generateKeyProof
+├── Exceptions/             # ApiException (codes, fromResponse) and one subclass per typed error
 ├── Resources/
-│   ├── Secrets.php         # store, delete
+│   ├── Secrets.php         # get, retrieve, store, delete
 │   ├── SecretVersions.php  # list, get, restore, delete, purgeHistory
-│   └── EncryptionKeys.php  # history, rotate, pendingReencrypt, submitReencrypted
+│   ├── EncryptionKeys.php  # get, history, rotate, rotateClientKeys, pendingReencrypt, submitReencrypted
+│   ├── Projects.php        # list, get, create, update, delete
+│   ├── Targets.php         # list, get, create, update, delete
+│   ├── Environments.php    # list, get, create, update, delete
+│   ├── Organizations.php   # list, get, create, update, delete
+│   ├── ApiKeys.php         # list, create, update, delete, rotate
+│   └── User.php            # get
 └── Support/
-    └── Json.php            # Narrows decoded JSON to typed arrays
+    ├── Json.php            # Narrows decoded JSON to typed arrays; flattens JSON:API resources
+    ├── Level.php           # project/target/environment request fields
+    └── RetryPolicy.php     # Retry rules, backoff, Retry-After parsing
 tests/
+├── FakesApi.php            # MockHandler client that records the requests sent
 └── fixtures/               # Shared cross-SDK vectors (key-proof-v2-vectors.json)
 ```
 
 ## Conventions
 
-- Resources call `$client->request($method, $uri, $body)` with paths under `api/v1/{organization}/...`.
-- `request` throws `ApiException` for every failure: the server's `{error, message, details}` envelope, `request_failed` for transport errors, `invalid_response` for a 2xx body that is not JSON.
+- Resources call `$client->request($method, $uri, $body)`. Org-scoped paths come from `$client->organizationPath()`, which rejects an empty organization before any request.
+- `request` throws `ApiException` (or the subclass for its status) for every failure: the server's `{error, message, details}` envelope or Laravel's `{message, errors}`, `request_failed` for transport errors, `invalid_response` for a 2xx body that is not JSON.
 - Decoded JSON goes through `Support\Json` so return types hold under PHPStan level max.
 - Tests inject a Guzzle client built on `MockHandler`; no test talks to the network.
 - Encryption must match the Go SDK, the JS SDK and the web app byte for byte. Changes to `Encryption.php` need the shared vectors in `tests/fixtures` to keep passing.

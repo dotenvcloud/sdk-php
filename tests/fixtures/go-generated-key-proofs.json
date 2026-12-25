@@ -1,0 +1,26 @@
+[
+    {
+        "key": "correct horse battery staple",
+        "salt": "L+bKRrqel7Yp+CQaWucNbA==",
+        "proof": "v2:nRrMj1wgC/WZ2Yf+fKEF7I+jUu71czaHwkOEx8wuT9g=",
+        "iterations": 600000
+    },
+    {
+        "key": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+        "salt": "aE8z2TIki5vO7nrXQhjsJg==",
+        "proof": "v2:9HhWyugGBMarEsKDP2pjDa0vmgUsEHxZHQHw6BI72yQ=",
+        "iterations": 600000
+    },
+    {
+        "key": "clé-🔑-ünïcode",
+        "salt": "UHKM+mCHOghug/o2PZCYfA==",
+        "proof": "v2:t6Edl+tSPQwhIRivrEawgvODSZ7Dj0hyJyfTzUnJbN4=",
+        "iterations": 600000
+    },
+    {
+        "key": "x",
+        "salt": "tqLR/okEUChZ6wbhmlr3IQ==",
+        "proof": "v2:OA/xcbgE21Q9Dzbc1+lBUe8hMfuiQPkN71t9yW/OOcI=",
+        "iterations": 600000
+    }
+]

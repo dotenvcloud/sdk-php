@@ -31,6 +31,20 @@ final class RetryPolicy
     {
         $base = 1000 * 2 ** $attempt;
         $backoff = min($base + random_int(0, intdiv($base, 4)), self::MAX_DELAY_MS);
+        $ms = self::retryAfterMs($retryAfter);
+
+        return $ms === null ? $backoff : min($ms, self::MAX_DELAY_MS);
+    }
+
+    public static function retryAfterSeconds(string $retryAfter): ?int
+    {
+        $ms = self::retryAfterMs($retryAfter);
+
+        return $ms === null ? null : intdiv($ms + 999, 1000);
+    }
+
+    private static function retryAfterMs(string $retryAfter): ?int
+    {
         $retryAfter = trim($retryAfter);
 
         if (is_numeric($retryAfter)) {
@@ -38,10 +52,10 @@ final class RetryPolicy
         } elseif ($retryAfter !== '' && ($at = strtotime($retryAfter)) !== false) {
             $ms = ($at - time()) * 1000;
         } else {
-            return $backoff;
+            return null;
         }
 
-        return max(0, min($ms, self::MAX_DELAY_MS));
+        return max(0, $ms);
     }
 
     private static function isIdempotent(string $method): bool

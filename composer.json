@@ -1,8 +1,7 @@
 {
-    "name": "dotenv/sdk",
+    "name": "dotenvcloud/sdk",
     "description": "Official PHP SDK for DotEnv",
     "type": "library",
-    "version": "1.0.0",
     "keywords": ["dotenv", "environment", "variables", "secrets", "config", "sdk"],
     "homepage": "https://github.com/dotenvcloud/sdk-php",
     "license": "MIT",
@@ -14,6 +13,7 @@
     ],
     "require": {
         "php": "^8.3",
+        "composer-runtime-api": "^2.0",
         "ext-json": "*",
         "ext-openssl": "*",
         "guzzlehttp/guzzle": "^7.19.1",
