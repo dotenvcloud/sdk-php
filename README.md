@@ -39,7 +39,7 @@ Every call returns the decoded JSON (or `void`/`int` as noted) and throws `ApiEx
 | `store($project, $content, $target, $environment, $keyProof, $noBackup, $keyProofV2)` | `POST /api/v1/{org}/secrets/store` |
 | `delete($project, $target, $environment, $noBackup)` | `POST /api/v1/{org}/secrets/delete` |
 
-`$content` is the level's content as stored: encrypt it first (see Encryption), and for client-managed projects pass the key proofs. An empty `$target` or `$environment` is not sent.
+`$content` is the level's content as stored: encrypt it first (see Encryption), and for client-managed projects pass the key proofs. An empty `$target` or `$environment` is not sent. `store` returns the level written as `data.level`, its slug as `data.source` and the stored size as `data.bytes`.
 
 `retrieve` with `'decrypt'` has the server decrypt a server-managed project; `data.attributes.content` holds the merged content when `$merge` is `'true'` or `'both'`, and `data.attributes.levels` the individual levels when it is `'false'` or `'both'`.
 
