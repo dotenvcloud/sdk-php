@@ -2,7 +2,6 @@
     "name": "dotenv/sdk",
     "description": "Official PHP SDK for DotEnv",
     "type": "library",
-    "version": "1.0.0",
     "keywords": ["dotenv", "environment", "variables", "secrets", "config", "sdk"],
     "homepage": "https://github.com/dotenvcloud/sdk-php",
     "license": "MIT",
