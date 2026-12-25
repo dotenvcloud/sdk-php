@@ -14,12 +14,12 @@ PHP client for the DotEnv API plus the platform's client-side encryption helpers
 ```
 src/
 ├── Client.php              # Client: Guzzle client, request(), organizationPath(), User-Agent
-├── Encryption.php          # PBKDF2 data key, AES-256-GCM, key proofs
+├── Encryption.php          # PBKDF2 data key, AES-256-GCM, key proofs, generateKeyProof
 ├── Exceptions/             # ApiException (codes, fromResponse) and one subclass per typed error
 ├── Resources/
 │   ├── Secrets.php         # get, retrieve, store, delete
 │   ├── SecretVersions.php  # list, get, restore, delete, purgeHistory
-│   ├── EncryptionKeys.php  # get, history, rotate, pendingReencrypt, submitReencrypted
+│   ├── EncryptionKeys.php  # get, history, rotate, rotateClientKeys, pendingReencrypt, submitReencrypted
 │   ├── Projects.php        # list, get, create, update, delete
 │   ├── Targets.php         # list, get, create, update, delete
 │   ├── Environments.php    # list, get, create, update, delete

@@ -60,6 +60,7 @@ Every call returns the decoded JSON (or `void`/`int` as noted) and throws `ApiEx
 | `get($project)` | `GET /api/v1/{org}/{project}/encryption-key`: `managed`, `version`, `key_check_salt` and `key_check_iterations` in both modes, plus `key` for server-managed projects |
 | `history($project)` | `GET /api/v1/{org}/{project}/encryption-key/history` |
 | `rotate($project, $historyPolicy)` | `POST /api/v1/{org}/{project}/encryption-key/rotate` (`'keep'` or `'re_encrypt'`) |
+| `rotateClientKeys($project, $secrets, $keyCheck, $keyCheckSalt, $keyCheckIterations, $historyPolicy)` | `POST /api/v1/{org}/{project}/secrets/rotate-client-keys`; returns `count`, `new_key_version`, `history_policy`, `reencrypt_progress_id` |
 | `pendingReencrypt($project, $limit = 50)` | `POST /api/v1/{org}/{project}/secrets/re-encrypt-history/pending` |
 | `submitReencrypted($project, $versions, $keyProof, $keyProofV2)` | `POST /api/v1/{org}/{project}/secrets/re-encrypt-history` |
 
@@ -207,6 +208,13 @@ $client->projects->create(
     keyCheckSalt: $setup['salt'],
     keyCheckIterations: $setup['iterations'],
 );
+```
+
+To rotate a client-managed key, re-encrypt each current secret under the new key (`[['id' => ..., 'content' => ...], ...]`) and send the new key's proof. With `'re_encrypt'`, move the historical versions afterwards with `pendingReencrypt` and `submitReencrypted`:
+
+```php
+$setup = $crypto->generateKeyProof($newKey);
+$client->encryptionKeys->rotateClientKeys('my-project', $reencrypted, $setup['proof'], $setup['salt'], $setup['iterations'], 're_encrypt');
 ```
 
 ## Development

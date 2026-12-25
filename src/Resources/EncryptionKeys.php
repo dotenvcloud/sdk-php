@@ -60,6 +60,27 @@ final class EncryptionKeys
     }
 
     /**
+     * Rotate a client-managed key. $secrets are the current secrets re-encrypted under the
+     * new key, and the key check fields are the new key's proof (see
+     * Encryption::generateKeyProof). $historyPolicy is 'keep' or 're_encrypt'.
+     *
+     * @param  list<array{id: int|string, content: string}>  $secrets
+     * @return array<string, mixed> { count, new_key_version, history_policy, reencrypt_progress_id }
+     */
+    public function rotateClientKeys(string $project, array $secrets, string $keyCheck, string $keyCheckSalt, int $keyCheckIterations, ?string $historyPolicy = null): array
+    {
+        $result = $this->client->request('POST', $this->client->organizationPath("/{$project}/secrets/rotate-client-keys"), array_filter([
+            'secrets' => $secrets,
+            'key_check' => $keyCheck,
+            'key_check_salt' => $keyCheckSalt,
+            'key_check_iterations' => $keyCheckIterations,
+            'history_policy' => $historyPolicy,
+        ], fn ($v): bool => $v !== null));
+
+        return Json::object($result['data'] ?? null);
+    }
+
+    /**
      * List client-managed historical versions awaiting re-encryption.
      *
      * @return array<string, mixed> { data: [...], meta: { remaining } }
