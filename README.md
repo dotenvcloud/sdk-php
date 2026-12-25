@@ -13,7 +13,7 @@ use DotEnv\SDK\Client;
 
 $client = new Client(
     apiKey: getenv('DOTENV_API_KEY'),
-    organization: '01J...',              // organization ULID
+    organization: '01j...',              // organization ULID, lowercase
     // baseUrl: 'https://api.dotenv.cloud',
     // timeout: 30.0,                    // seconds, for the default HTTP client
     // maxRetries: 3,                    // see "Retries" below
@@ -26,7 +26,7 @@ Every request sends `User-Agent: dotenv-php-sdk/<version>` (`dev` when the insta
 
 Every call returns the decoded JSON (or `void`/`int` as noted) and throws `ApiException` on failure. JSON:API resources (projects, targets, environments, organizations, the user) are returned flattened: the resource's attributes plus its `id` as a string.
 
-**Retries**: a 429 is retried for any method, honouring `Retry-After` up to 30 seconds. A 500/502/503/504 or a transport error is retried only for GET, HEAD, OPTIONS, PUT and DELETE, never POST or PATCH, with exponential backoff (1s, 2s, 4s, plus jitter). A `Retry-After` header on a retried 5xx is honoured too. Up to 3 retries; `maxRetries: 0` turns them off.
+**Retries**: a 429 is retried for any method, honouring `Retry-After` up to 30 seconds. A 500/502/503/504 or a transport error is retried only for GET, HEAD, OPTIONS, PUT and DELETE, never POST or PATCH, with exponential backoff (1s, 2s, 4s, plus jitter). A `Retry-After` header on a retried 5xx is honoured too. Up to 3 retries; `maxRetries: 0` turns them off. Because a DELETE is retried after a transport error, a delete whose first attempt succeeded can end in a `NotFoundException`.
 
 ## Resources
 
@@ -47,7 +47,7 @@ Every call returns the decoded JSON (or `void`/`int` as noted) and throws `ApiEx
 
 | Method | Request |
 |---|---|
-| `list($project, $target, $environment, $page, $perPage)` | `POST /api/v1/{org}/secrets/versions`; without `$page`/`$perPage` the server's defaults apply |
+| `list($project, $target, $environment, $page, $perPage)` | `POST /api/v1/{org}/secrets/versions`; without `$page`/`$perPage` the server's defaults apply (50 per page; this SDK used to send 25) |
 | `get($versionId)` | `GET /api/v1/{org}/secrets/versions/{id}` |
 | `restore($versionId, $content, $keyProof, $keyProofV2)` | `POST /api/v1/{org}/secrets/versions/{id}/restore` |
 | `delete($versionId, $force = false)` | `DELETE /api/v1/{org}/secrets/versions/{id}`; `force` deletes a `version_protected` version |
@@ -210,22 +210,38 @@ $client->projects->create(
 );
 ```
 
-To rotate a client-managed key, re-encrypt each level's secret under the new key, identified by the `id` that `secrets->get()` returns, and send the new key's proof. With `'re_encrypt'`, move the historical versions afterwards with `pendingReencrypt` and `submitReencrypted`:
+To rotate a client-managed key, re-encrypt every current secret of the project under the new key and send the new key's proof. The rotation switches the whole project to the new key, so read every level: the project, each target and each environment. Any secret left out stays encrypted under the old key. Keep the old key until the rotation (and, with `'re_encrypt'`, the history move through `pendingReencrypt` and `submitReencrypted`) has finished. Each level's secret `id` comes from `secrets->get()`; older servers do not send it, and the example then stops.
 
 ```php
-$descriptor = $client->encryptionKeys->get('my-project');
+$project = 'my-project';
+$descriptor = $client->encryptionKeys->get($project);
 $oldKey = $crypto->deriveDataKey($oldClientKey, $descriptor['key_check_salt'], $descriptor['key_check_iterations']);
 $setup = $crypto->generateKeyProof($newClientKey);
 $newKey = $crypto->deriveDataKey($newClientKey, $setup['salt'], $setup['iterations']);
 
-$reencrypted = [];
-$levels = $client->secrets->get('my-project', 'production', 'api')['data']['attributes']['levels'];
-foreach ($levels as $level) {
-    $plaintext = $crypto->decryptWithDataKey($level['content'], $oldKey);
-    $reencrypted[] = ['id' => $level['id'], 'content' => $crypto->encryptWithDataKey($plaintext, $newKey)];
+$reads = [[$project]];
+foreach ($client->targets->list($project) as $target) {
+    $reads[] = [$project, $target['slug']];
+    foreach ($client->environments->list($project, $target['slug']) as $environment) {
+        $reads[] = [$project, $target['slug'], $environment['slug']];
+    }
 }
 
-$client->encryptionKeys->rotateClientKeys('my-project', $reencrypted, $setup['proof'], $setup['salt'], $setup['iterations'], 're_encrypt');
+$reencrypted = [];
+foreach ($reads as $read) {
+    foreach ($client->secrets->get(...$read)['data']['attributes']['levels'] ?? [] as $level) {
+        if (($level['content'] ?? '') === '') {
+            continue;
+        }
+        if (! isset($level['id'])) {
+            throw new RuntimeException('The server does not return secret ids; rotation is not possible yet.');
+        }
+        $plaintext = $crypto->decryptWithDataKey($level['content'], $oldKey);
+        $reencrypted[$level['id']] = ['id' => $level['id'], 'content' => $crypto->encryptWithDataKey($plaintext, $newKey)];
+    }
+}
+
+$client->encryptionKeys->rotateClientKeys($project, array_values($reencrypted), $setup['proof'], $setup['salt'], $setup['iterations'], 're_encrypt');
 ```
 
 ## Development
