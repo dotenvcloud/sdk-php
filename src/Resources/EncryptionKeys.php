@@ -23,7 +23,7 @@ final class EncryptionKeys
      */
     public function get(string $project): array
     {
-        $result = $this->client->request('GET', "/api/v1/{$this->client->organization}/{$project}/encryption-key");
+        $result = $this->client->request('GET', $this->client->organizationPath("/{$project}/encryption-key"));
         $data = Json::object($result['data'] ?? null);
         $content = Json::object($data['attributes'] ?? null)['content'] ?? null;
         $descriptor = is_string($content) ? json_decode($content, true) : null;
@@ -42,7 +42,7 @@ final class EncryptionKeys
      */
     public function history(string $project): array
     {
-        $result = $this->client->request('GET', "/api/v1/{$this->client->organization}/{$project}/encryption-key/history");
+        $result = $this->client->request('GET', $this->client->organizationPath("/{$project}/encryption-key/history"));
 
         return Json::objects($result['data'] ?? null);
     }
@@ -56,7 +56,7 @@ final class EncryptionKeys
     {
         $body = $historyPolicy !== null ? ['history_policy' => $historyPolicy] : null;
 
-        return $this->client->request('POST', "/api/v1/{$this->client->organization}/{$project}/encryption-key/rotate", $body);
+        return $this->client->request('POST', $this->client->organizationPath("/{$project}/encryption-key/rotate"), $body);
     }
 
     /**
@@ -66,7 +66,7 @@ final class EncryptionKeys
      */
     public function pendingReencrypt(string $project, int $limit = 50): array
     {
-        return $this->client->request('POST', "/api/v1/{$this->client->organization}/{$project}/secrets/re-encrypt-history/pending", [
+        return $this->client->request('POST', $this->client->organizationPath("/{$project}/secrets/re-encrypt-history/pending"), [
             'limit' => $limit,
         ]);
     }
@@ -79,7 +79,7 @@ final class EncryptionKeys
      */
     public function submitReencrypted(string $project, array $versions, string $keyProof, ?string $keyProofV2 = null): array
     {
-        return $this->client->request('POST', "/api/v1/{$this->client->organization}/{$project}/secrets/re-encrypt-history", array_filter([
+        return $this->client->request('POST', $this->client->organizationPath("/{$project}/secrets/re-encrypt-history"), array_filter([
             'versions' => $versions,
             'key_proof' => $keyProof,
             'key_proof_v2' => $keyProofV2,

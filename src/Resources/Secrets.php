@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace DotEnv\SDK\Resources;
 
 use DotEnv\SDK\Client;
+use DotEnv\SDK\Support\Level;
 
 /**
  * Per-level encrypted secrets blob.
@@ -20,7 +21,7 @@ final class Secrets
      */
     public function get(string $project, ?string $target = null, ?string $environment = null): array
     {
-        $path = "/api/v1/{$this->client->organization}/{$project}";
+        $path = $this->client->organizationPath("/{$project}");
         if ($target !== null && $target !== '') {
             $path .= "/{$target}";
             if ($environment !== null && $environment !== '') {
@@ -32,16 +33,27 @@ final class Secrets
     }
 
     /**
+     * Read through the retrieve endpoint. $action is 'read', 'decrypt' or 'key:retrieve';
+     * $merge ('true', 'false' or 'both') needs the 'decrypt' action.
+     *
+     * @return array<string, mixed>
+     */
+    public function retrieve(string $project, ?string $target = null, ?string $environment = null, string $action = 'read', ?string $merge = null): array
+    {
+        return $this->client->request('POST', $this->client->organizationPath('/secrets/retrieve'), Level::fields($project, $target, $environment) + array_filter([
+            'action' => $action,
+            'merge' => $merge,
+        ], fn ($v): bool => $v !== null));
+    }
+
+    /**
      * Store (upsert) the already-encrypted blob for a level.
      *
      * @return array<string, mixed>
      */
     public function store(string $project, string $content, ?string $target = null, ?string $environment = null, ?string $keyProof = null, bool $noBackup = false, ?string $keyProofV2 = null): array
     {
-        return $this->client->request('POST', "/api/v1/{$this->client->organization}/secrets/store", array_filter([
-            'project' => $project,
-            'target' => $target,
-            'environment' => $environment,
+        return $this->client->request('POST', $this->client->organizationPath('/secrets/store'), Level::fields($project, $target, $environment) + array_filter([
             'content' => $content,
             'key_proof' => $keyProof,
             'key_proof_v2' => $keyProofV2,
@@ -55,10 +67,7 @@ final class Secrets
      */
     public function delete(string $project, ?string $target = null, ?string $environment = null, bool $noBackup = false): void
     {
-        $this->client->request('POST', "/api/v1/{$this->client->organization}/secrets/delete", array_filter([
-            'project' => $project,
-            'target' => $target,
-            'environment' => $environment,
+        $this->client->request('POST', $this->client->organizationPath('/secrets/delete'), Level::fields($project, $target, $environment) + array_filter([
             'no_backup' => $noBackup ?: null,
             'confirmed' => $noBackup ?: null,
         ], fn ($v): bool => $v !== null));
