@@ -210,7 +210,7 @@ $client->projects->create(
 );
 ```
 
-To rotate a client-managed key, re-encrypt every current secret of the project under the new key and send the new key's proof. The rotation switches the whole project to the new key, so read every level: the project, each target and each environment. Any secret left out stays encrypted under the old key. Keep the old key until the rotation (and, with `'re_encrypt'`, the history move through `pendingReencrypt` and `submitReencrypted`) has finished. Each level's secret `id` comes from `secrets->get()`; older servers do not send it, and the example then stops.
+To rotate a client-managed key, re-encrypt every current secret of the project under the new key and send the new key's proof. The rotation switches the whole project to the new key, so read every level: the project, each target and each environment. The server refuses a set that leaves out any of the project's secrets with a `ValidationException` on `secrets` and changes nothing; older servers rotated only the secrets sent and left the rest encrypted under the old key. Keep the old key until the rotation (and, with `'re_encrypt'`, the history move through `pendingReencrypt` and `submitReencrypted`) has finished. Each level's secret `id` comes from `secrets->get()`; older servers do not send it, and the example then stops.
 
 ```php
 $project = 'my-project';
