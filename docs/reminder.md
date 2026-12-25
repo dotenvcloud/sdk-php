@@ -17,9 +17,9 @@
 - Comprehensive PHPDoc blocks
 
 ## API Client Requirements
-- HTTP client abstraction (Guzzle/PSR-18)
+- Guzzle HTTP client (injectable)
 - Automatic retry with exponential backoff
-- Request/response logging (without sensitive data)
+- No logging of requests, keys or secrets
 - Bearer token authentication
 
 ## Encryption Consistency
