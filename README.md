@@ -2,7 +2,9 @@
 
 PHP client for the [DotEnv](https://dotenv.cloud) API, with the platform's client-side encryption helpers. Requires PHP 8.3+ with `ext-json` and `ext-openssl`.
 
-The package is not published to Packagist yet. Install it from this repository with a Composer `vcs` repository entry, or from a local checkout with a `path` entry.
+```bash
+composer require dotenvcloud/sdk
+```
 
 ## Client
 

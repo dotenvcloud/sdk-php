@@ -27,7 +27,7 @@ use InvalidArgumentException;
  */
 final class Client
 {
-    public const PACKAGE = 'dotenv/sdk';
+    public const PACKAGE = 'dotenvcloud/sdk';
 
     public readonly Secrets $secrets;
 

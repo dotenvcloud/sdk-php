@@ -1,5 +1,5 @@
 {
-    "name": "dotenv/sdk",
+    "name": "dotenvcloud/sdk",
     "description": "Official PHP SDK for DotEnv",
     "type": "library",
     "keywords": ["dotenv", "environment", "variables", "secrets", "config", "sdk"],
