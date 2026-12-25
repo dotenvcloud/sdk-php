@@ -61,6 +61,16 @@ final class ReadPathTest extends TestCase
         $this->assertSame(json_decode($body, true), $result);
     }
 
+    public function test_secrets_get_keeps_each_level_secret_id(): void
+    {
+        $body = '{"data":{"type":"secrets","attributes":{"encrypted":true,"format":"env","levels":{"project":{"id":11,"encrypted":true,"content":"c1","source":"app"},"target":{"id":12,"encrypted":true,"content":"c2","source":"production"}}}},"meta":{}}';
+
+        $result = $this->client($body)->secrets->get('app', 'production');
+
+        $this->assertSame(json_decode($body, true), $result);
+        $this->assertStringContainsString('"id":11', (string) json_encode($result));
+    }
+
     public function test_encryption_key_get_returns_the_client_managed_proof_parameters(): void
     {
         $client = $this->client(self::keyBody(['managed' => 'client', 'version' => 3, 'key_check_salt' => 'c2FsdA==', 'key_check_iterations' => 600000]));

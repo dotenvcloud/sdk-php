@@ -34,7 +34,7 @@ Every call returns the decoded JSON (or `void`/`int` as noted) and throws `ApiEx
 
 | Method | Request |
 |---|---|
-| `get($project, $target, $environment)` | `GET /api/v1/{org}/{project}[/{target}[/{environment}]]/secrets`, each level's stored content |
+| `get($project, $target, $environment)` | `GET /api/v1/{org}/{project}[/{target}[/{environment}]]/secrets`, each level's stored `content` and its secret `id` (older servers send no `id`) |
 | `retrieve($project, $target, $environment, $action = 'read', $merge)` | `POST /api/v1/{org}/secrets/retrieve`; `$action` is `'read'`, `'decrypt'` or `'key:retrieve'`, `$merge` (`'true'`, `'false'` or `'both'`) needs `'decrypt'` |
 | `store($project, $content, $target, $environment, $keyProof, $noBackup, $keyProofV2)` | `POST /api/v1/{org}/secrets/store` |
 | `delete($project, $target, $environment, $noBackup)` | `POST /api/v1/{org}/secrets/delete` |
@@ -210,10 +210,21 @@ $client->projects->create(
 );
 ```
 
-To rotate a client-managed key, re-encrypt each current secret under the new key (`[['id' => ..., 'content' => ...], ...]`) and send the new key's proof. With `'re_encrypt'`, move the historical versions afterwards with `pendingReencrypt` and `submitReencrypted`:
+To rotate a client-managed key, re-encrypt each level's secret under the new key, identified by the `id` that `secrets->get()` returns, and send the new key's proof. With `'re_encrypt'`, move the historical versions afterwards with `pendingReencrypt` and `submitReencrypted`:
 
 ```php
-$setup = $crypto->generateKeyProof($newKey);
+$descriptor = $client->encryptionKeys->get('my-project');
+$oldKey = $crypto->deriveDataKey($oldClientKey, $descriptor['key_check_salt'], $descriptor['key_check_iterations']);
+$setup = $crypto->generateKeyProof($newClientKey);
+$newKey = $crypto->deriveDataKey($newClientKey, $setup['salt'], $setup['iterations']);
+
+$reencrypted = [];
+$levels = $client->secrets->get('my-project', 'production', 'api')['data']['attributes']['levels'];
+foreach ($levels as $level) {
+    $plaintext = $crypto->decryptWithDataKey($level['content'], $oldKey);
+    $reencrypted[] = ['id' => $level['id'], 'content' => $crypto->encryptWithDataKey($plaintext, $newKey)];
+}
+
 $client->encryptionKeys->rotateClientKeys('my-project', $reencrypted, $setup['proof'], $setup['salt'], $setup['iterations'], 're_encrypt');
 ```
 
