@@ -6,6 +6,7 @@ namespace DotEnv\SDK\Resources;
 
 use DotEnv\SDK\Client;
 use DotEnv\SDK\Support\Json;
+use DotEnv\SDK\Support\Path;
 
 /**
  * An organization's API keys. The full token is returned only by create and rotate.
@@ -47,14 +48,14 @@ final class ApiKeys
      */
     public function update(string $organization, string $keyId, string $name): array
     {
-        $result = $this->client->request('PUT', self::path($organization)."/{$keyId}", ['name' => $name]);
+        $result = $this->client->request('PUT', self::path($organization).Path::of(key: $keyId), ['name' => $name]);
 
         return Json::object($result['data'] ?? null);
     }
 
     public function delete(string $organization, string $keyId): void
     {
-        $this->client->request('DELETE', self::path($organization)."/{$keyId}");
+        $this->client->request('DELETE', self::path($organization).Path::of(key: $keyId));
     }
 
     /**
@@ -64,7 +65,7 @@ final class ApiKeys
      */
     public function rotate(string $organization, string $keyId): array
     {
-        $result = $this->client->request('POST', self::path($organization)."/{$keyId}/rotate");
+        $result = $this->client->request('POST', self::path($organization).Path::of(key: $keyId).'/rotate');
         $data = Json::object($result['data'] ?? null);
 
         return Json::object($data['api_key'] ?? null) + ['token' => $data['token'] ?? null];
@@ -72,6 +73,6 @@ final class ApiKeys
 
     private static function path(string $organization): string
     {
-        return '/api/v1/organizations/'.Client::requireOrganization($organization).'/api-keys';
+        return '/api/v1/organizations'.Path::of(organization: Client::requireOrganization($organization)).'/api-keys';
     }
 }

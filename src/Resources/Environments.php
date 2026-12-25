@@ -6,6 +6,7 @@ namespace DotEnv\SDK\Resources;
 
 use DotEnv\SDK\Client;
 use DotEnv\SDK\Support\Json;
+use DotEnv\SDK\Support\Path;
 
 /**
  * Environments of a target.
@@ -19,7 +20,7 @@ final class Environments
      */
     public function list(string $project, string $target): array
     {
-        $result = $this->client->request('GET', $this->client->organizationPath("/{$project}/{$target}/environments"));
+        $result = $this->client->request('GET', $this->client->organizationPath(Path::of(project: $project, target: $target).'/environments'));
 
         return Json::resources($result['data'] ?? null);
     }
@@ -29,7 +30,7 @@ final class Environments
      */
     public function get(string $project, string $target, string $environment): array
     {
-        $result = $this->client->request('GET', $this->client->organizationPath("/{$project}/{$target}/{$environment}"));
+        $result = $this->client->request('GET', $this->client->organizationPath(Path::of(project: $project, target: $target, environment: $environment)));
 
         return Json::resource($result['data'] ?? null);
     }
@@ -39,7 +40,7 @@ final class Environments
      */
     public function create(string $project, string $target, string $name, ?string $status = null, ?string $description = null): array
     {
-        $result = $this->client->request('POST', $this->client->organizationPath("/{$project}/{$target}/environments"), array_filter([
+        $result = $this->client->request('POST', $this->client->organizationPath(Path::of(project: $project, target: $target).'/environments'), array_filter([
             'name' => $name,
             'status' => $status,
             'description' => $description,
@@ -62,7 +63,7 @@ final class Environments
         ?string $description = null,
         ?string $slug = null,
     ): array {
-        $result = $this->client->request('PATCH', $this->client->organizationPath("/{$project}/{$target}/{$environment}"), array_filter([
+        $result = $this->client->request('PATCH', $this->client->organizationPath(Path::of(project: $project, target: $target, environment: $environment)), array_filter([
             'name' => $name,
             'status' => $status,
             'description' => $description,
@@ -74,6 +75,6 @@ final class Environments
 
     public function delete(string $project, string $target, string $environment): void
     {
-        $this->client->request('DELETE', $this->client->organizationPath("/{$project}/{$target}/{$environment}"));
+        $this->client->request('DELETE', $this->client->organizationPath(Path::of(project: $project, target: $target, environment: $environment)));
     }
 }

@@ -7,6 +7,7 @@ namespace DotEnv\SDK\Resources;
 use DotEnv\SDK\Client;
 use DotEnv\SDK\Support\Json;
 use DotEnv\SDK\Support\Level;
+use DotEnv\SDK\Support\Path;
 
 /**
  * Secret backup/version history.
@@ -35,7 +36,7 @@ final class SecretVersions
      */
     public function get(int|string $versionId): array
     {
-        return $this->client->request('GET', $this->client->organizationPath("/secrets/versions/{$versionId}"));
+        return $this->client->request('GET', $this->client->organizationPath('/secrets/versions'.Path::id($versionId, 'version')));
     }
 
     /**
@@ -52,7 +53,7 @@ final class SecretVersions
             'key_proof_v2' => $keyProofV2,
         ], fn ($v): bool => $v !== null);
 
-        return $this->client->request('POST', $this->client->organizationPath("/secrets/versions/{$versionId}/restore"), $body ?: null);
+        return $this->client->request('POST', $this->client->organizationPath('/secrets/versions'.Path::id($versionId, 'version').'/restore'), $body ?: null);
     }
 
     /**
@@ -61,7 +62,7 @@ final class SecretVersions
     public function delete(int|string $versionId, bool $force = false): void
     {
         $query = $force ? '?force=1' : '';
-        $this->client->request('DELETE', $this->client->organizationPath("/secrets/versions/{$versionId}{$query}"));
+        $this->client->request('DELETE', $this->client->organizationPath('/secrets/versions'.Path::id($versionId, 'version').$query));
     }
 
     /**

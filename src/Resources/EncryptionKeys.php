@@ -7,6 +7,7 @@ namespace DotEnv\SDK\Resources;
 use DotEnv\SDK\Client;
 use DotEnv\SDK\Exceptions\ApiException;
 use DotEnv\SDK\Support\Json;
+use DotEnv\SDK\Support\Path;
 
 /**
  * Encryption key descriptor, history and re-encryption.
@@ -23,7 +24,7 @@ final class EncryptionKeys
      */
     public function get(string $project): array
     {
-        $result = $this->client->request('GET', $this->client->organizationPath("/{$project}/encryption-key"));
+        $result = $this->client->request('GET', $this->client->organizationPath(Path::of(project: $project).'/encryption-key'));
         $data = Json::object($result['data'] ?? null);
         $content = Json::object($data['attributes'] ?? null)['content'] ?? null;
         $descriptor = is_string($content) ? json_decode($content, true) : null;
@@ -42,7 +43,7 @@ final class EncryptionKeys
      */
     public function history(string $project): array
     {
-        $result = $this->client->request('GET', $this->client->organizationPath("/{$project}/encryption-key/history"));
+        $result = $this->client->request('GET', $this->client->organizationPath(Path::of(project: $project).'/encryption-key/history'));
 
         return Json::objects($result['data'] ?? null);
     }
@@ -56,7 +57,7 @@ final class EncryptionKeys
     {
         $body = $historyPolicy !== null ? ['history_policy' => $historyPolicy] : null;
 
-        return $this->client->request('POST', $this->client->organizationPath("/{$project}/encryption-key/rotate"), $body);
+        return $this->client->request('POST', $this->client->organizationPath(Path::of(project: $project).'/encryption-key/rotate'), $body);
     }
 
     /**
@@ -69,7 +70,7 @@ final class EncryptionKeys
      */
     public function rotateClientKeys(string $project, array $secrets, string $keyCheck, string $keyCheckSalt, int $keyCheckIterations, ?string $historyPolicy = null): array
     {
-        $result = $this->client->request('POST', $this->client->organizationPath("/{$project}/secrets/rotate-client-keys"), array_filter([
+        $result = $this->client->request('POST', $this->client->organizationPath(Path::of(project: $project).'/secrets/rotate-client-keys'), array_filter([
             'secrets' => $secrets,
             'key_check' => $keyCheck,
             'key_check_salt' => $keyCheckSalt,
@@ -87,7 +88,7 @@ final class EncryptionKeys
      */
     public function pendingReencrypt(string $project, int $limit = 50): array
     {
-        return $this->client->request('POST', $this->client->organizationPath("/{$project}/secrets/re-encrypt-history/pending"), [
+        return $this->client->request('POST', $this->client->organizationPath(Path::of(project: $project).'/secrets/re-encrypt-history/pending'), [
             'limit' => $limit,
         ]);
     }
@@ -100,7 +101,7 @@ final class EncryptionKeys
      */
     public function submitReencrypted(string $project, array $versions, string $keyProof, ?string $keyProofV2 = null): array
     {
-        return $this->client->request('POST', $this->client->organizationPath("/{$project}/secrets/re-encrypt-history"), array_filter([
+        return $this->client->request('POST', $this->client->organizationPath(Path::of(project: $project).'/secrets/re-encrypt-history'), array_filter([
             'versions' => $versions,
             'key_proof' => $keyProof,
             'key_proof_v2' => $keyProofV2,

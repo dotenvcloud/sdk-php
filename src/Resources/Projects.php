@@ -6,6 +6,7 @@ namespace DotEnv\SDK\Resources;
 
 use DotEnv\SDK\Client;
 use DotEnv\SDK\Support\Json;
+use DotEnv\SDK\Support\Path;
 
 /**
  * Projects in the client's organization.
@@ -29,7 +30,7 @@ final class Projects
      */
     public function get(string $project): array
     {
-        $result = $this->client->request('GET', $this->client->organizationPath("/{$project}"));
+        $result = $this->client->request('GET', $this->client->organizationPath(Path::of(project: $project)));
 
         return Json::resource($result['data'] ?? null);
     }
@@ -74,7 +75,7 @@ final class Projects
      */
     public function update(string $project, ?string $name = null, ?string $description = null, ?string $slug = null): array
     {
-        $result = $this->client->request('PATCH', $this->client->organizationPath("/{$project}"), array_filter([
+        $result = $this->client->request('PATCH', $this->client->organizationPath(Path::of(project: $project)), array_filter([
             'name' => $name,
             'description' => $description,
             'slug' => $slug,
@@ -85,6 +86,6 @@ final class Projects
 
     public function delete(string $project): void
     {
-        $this->client->request('DELETE', $this->client->organizationPath("/{$project}"));
+        $this->client->request('DELETE', $this->client->organizationPath(Path::of(project: $project)));
     }
 }

@@ -49,6 +49,8 @@ class ApiException extends RuntimeException
 
     public const ORGANIZATION_REQUIRED = 'organization_required';
 
+    public const INVALID_PATH_SEGMENT = 'invalid_path_segment';
+
     /**
      * @param  array<string, mixed>  $details
      */

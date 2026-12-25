@@ -6,6 +6,7 @@ namespace DotEnv\SDK\Resources;
 
 use DotEnv\SDK\Client;
 use DotEnv\SDK\Support\Json;
+use DotEnv\SDK\Support\Path;
 
 /**
  * Deployment targets of a project.
@@ -19,7 +20,7 @@ final class Targets
      */
     public function list(string $project): array
     {
-        $result = $this->client->request('GET', $this->client->organizationPath("/{$project}/targets"));
+        $result = $this->client->request('GET', $this->client->organizationPath(Path::of(project: $project).'/targets'));
 
         return Json::resources($result['data'] ?? null);
     }
@@ -29,7 +30,7 @@ final class Targets
      */
     public function get(string $project, string $target): array
     {
-        $result = $this->client->request('GET', $this->client->organizationPath("/{$project}/{$target}"));
+        $result = $this->client->request('GET', $this->client->organizationPath(Path::of(project: $project, target: $target)));
 
         return Json::resource($result['data'] ?? null);
     }
@@ -39,7 +40,7 @@ final class Targets
      */
     public function create(string $project, string $name, ?string $description = null): array
     {
-        $result = $this->client->request('POST', $this->client->organizationPath("/{$project}/targets"), array_filter([
+        $result = $this->client->request('POST', $this->client->organizationPath(Path::of(project: $project).'/targets'), array_filter([
             'name' => $name,
             'description' => $description,
         ], fn ($v): bool => $v !== null));
@@ -54,7 +55,7 @@ final class Targets
      */
     public function update(string $project, string $target, ?string $name = null, ?string $description = null, ?string $slug = null): array
     {
-        $result = $this->client->request('PATCH', $this->client->organizationPath("/{$project}/{$target}"), array_filter([
+        $result = $this->client->request('PATCH', $this->client->organizationPath(Path::of(project: $project, target: $target)), array_filter([
             'name' => $name,
             'description' => $description,
             'slug' => $slug,
@@ -65,6 +66,6 @@ final class Targets
 
     public function delete(string $project, string $target): void
     {
-        $this->client->request('DELETE', $this->client->organizationPath("/{$project}/{$target}"));
+        $this->client->request('DELETE', $this->client->organizationPath(Path::of(project: $project, target: $target)));
     }
 }

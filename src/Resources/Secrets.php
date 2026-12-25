@@ -6,6 +6,7 @@ namespace DotEnv\SDK\Resources;
 
 use DotEnv\SDK\Client;
 use DotEnv\SDK\Support\Level;
+use DotEnv\SDK\Support\Path;
 
 /**
  * Per-level encrypted secrets blob.
@@ -21,15 +22,15 @@ final class Secrets
      */
     public function get(string $project, ?string $target = null, ?string $environment = null): array
     {
-        $path = $this->client->organizationPath("/{$project}");
+        $levels = ['project' => $project];
         if ($target !== null && $target !== '') {
-            $path .= "/{$target}";
+            $levels['target'] = $target;
             if ($environment !== null && $environment !== '') {
-                $path .= "/{$environment}";
+                $levels['environment'] = $environment;
             }
         }
 
-        return $this->client->request('GET', "{$path}/secrets");
+        return $this->client->request('GET', $this->client->organizationPath(Path::of(...$levels).'/secrets'));
     }
 
     /**

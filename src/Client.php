@@ -17,6 +17,7 @@ use DotEnv\SDK\Resources\SecretVersions;
 use DotEnv\SDK\Resources\Targets;
 use DotEnv\SDK\Resources\User;
 use DotEnv\SDK\Support\Json;
+use DotEnv\SDK\Support\Path;
 use DotEnv\SDK\Support\RetryPolicy;
 use GuzzleHttp\Client as HttpClient;
 use GuzzleHttp\Exception\GuzzleException;
@@ -88,7 +89,7 @@ final class Client
      */
     public function organizationPath(string $path): string
     {
-        return '/api/v1/'.self::requireOrganization($this->organization).$path;
+        return '/api/v1'.Path::of(organization: self::requireOrganization($this->organization)).$path;
     }
 
     public static function requireOrganization(string $organization): string

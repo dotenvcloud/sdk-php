@@ -6,6 +6,7 @@ namespace DotEnv\SDK\Resources;
 
 use DotEnv\SDK\Client;
 use DotEnv\SDK\Support\Json;
+use DotEnv\SDK\Support\Path;
 
 /**
  * Organizations the authenticated principal can access, addressed by ULID.
@@ -31,7 +32,7 @@ final class Organizations
      */
     public function get(string $id): array
     {
-        $result = $this->client->request('GET', self::PATH."/{$id}");
+        $result = $this->client->request('GET', self::PATH.Path::of(organization: $id));
 
         return Json::resource($result['data'] ?? null);
     }
@@ -51,13 +52,13 @@ final class Organizations
      */
     public function update(string $id, string $name): array
     {
-        $result = $this->client->request('PATCH', self::PATH."/{$id}", ['name' => $name]);
+        $result = $this->client->request('PATCH', self::PATH.Path::of(organization: $id), ['name' => $name]);
 
         return Json::resource($result['data'] ?? null);
     }
 
     public function delete(string $id): void
     {
-        $this->client->request('DELETE', self::PATH."/{$id}");
+        $this->client->request('DELETE', self::PATH.Path::of(organization: $id));
     }
 }
