@@ -105,7 +105,7 @@ final class Client
         $decoded = Json::object($json);
 
         if ($status >= 400) {
-            throw ApiException::fromResponse($status, $decoded);
+            throw ApiException::fromResponse($status, $decoded, $response->getHeaderLine('Retry-After'));
         }
 
         if (! is_array($json)) {
