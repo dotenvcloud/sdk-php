@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace DotEnv\SDK\Resources;
 
 use DotEnv\SDK\Client;
+use DotEnv\SDK\Support\Json;
 use DotEnv\SDK\Support\Level;
 use DotEnv\SDK\Support\Path;
 
@@ -48,18 +49,30 @@ final class Secrets
     }
 
     /**
-     * Store (upsert) the already-encrypted blob for a level.
+     * Store (upsert) the already-encrypted blob for a level. The result names the level
+     * written and its slug as source.
      *
-     * @return array<string, mixed>
+     * @return array{data: array{type: string, level: string, source: string, bytes: int}, message: string}
      */
     public function store(string $project, string $content, ?string $target = null, ?string $environment = null, ?string $keyProof = null, bool $noBackup = false, ?string $keyProofV2 = null): array
     {
-        return $this->client->request('POST', $this->client->organizationPath('/secrets/store'), Level::fields($project, $target, $environment) + array_filter([
+        $result = $this->client->request('POST', $this->client->organizationPath('/secrets/store'), Level::fields($project, $target, $environment) + array_filter([
             'content' => $content,
             'key_proof' => $keyProof,
             'key_proof_v2' => $keyProofV2,
             'no_backup' => $noBackup ?: null,
         ], fn ($v): bool => $v !== null));
+        $data = Json::object($result['data'] ?? null);
+
+        return [
+            'data' => [
+                'type' => Json::string($data['type'] ?? null, ''),
+                'level' => Json::string($data['level'] ?? null, ''),
+                'source' => Json::string($data['source'] ?? null, ''),
+                'bytes' => is_int($data['bytes'] ?? null) ? $data['bytes'] : 0,
+            ],
+            'message' => Json::string($result['message'] ?? null, ''),
+        ];
     }
 
     /**
