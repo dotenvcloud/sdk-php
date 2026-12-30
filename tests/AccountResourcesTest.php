@@ -157,7 +157,7 @@ final class AccountResourcesTest extends TestCase
                 'relationships' => ['organizations' => ['data' => [['type' => 'organizations', 'id' => '01A']]]],
             ],
             'included' => [
-                ['type' => 'organizations', 'id' => '01A', 'attributes' => ['ulid' => '01A', 'name' => 'Acme', 'slug' => 'acme', 'role' => 'owner']],
+                ['type' => 'organizations', 'id' => '01A', 'attributes' => ['ulid' => '01A', 'name' => 'Acme', 'role' => 'owner']],
                 ['type' => 'teams', 'id' => 'T1', 'attributes' => ['name' => 'Ops']],
             ],
         ])], organization: '');
@@ -170,7 +170,7 @@ final class AccountResourcesTest extends TestCase
             'name' => 'Ada',
             'email' => 'ada@example.test',
             'is_verified' => true,
-            'organizations' => [['id' => '01A', 'ulid' => '01A', 'name' => 'Acme', 'slug' => 'acme', 'role' => 'owner']],
+            'organizations' => [['id' => '01A', 'ulid' => '01A', 'name' => 'Acme', 'role' => 'owner']],
         ], $user);
     }
 }

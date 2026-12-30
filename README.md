@@ -126,7 +126,7 @@ Each call takes the organization ULID; an empty one throws a `ValidationExceptio
 
 | Method | Request |
 |---|---|
-| `get()` | `GET /api/v1/user`: the authenticated user's fields plus `organizations` (each with `id`, `ulid`, `name`, `slug`, `role`) |
+| `get()` | `GET /api/v1/user`: the authenticated user's fields plus `organizations` (each with `id`, `ulid`, `name`, `role`) |
 
 ## Errors
 
