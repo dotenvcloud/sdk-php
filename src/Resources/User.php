@@ -15,7 +15,7 @@ final class User
     public function __construct(private readonly Client $client) {}
 
     /**
-     * The user's fields plus organizations: each membership's id, ulid, name, slug and role.
+     * The user's fields plus organizations: each membership's id, ulid, name and role.
      *
      * @return array<string, mixed>
      */
