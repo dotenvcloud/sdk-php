@@ -142,7 +142,7 @@ try {
 }
 ```
 
-`ApiException` has `errorCode` (the server's machine code, or `api_error`), `getMessage()`, `status` (0 for transport failures) and `details`. Besides the server codes, the client raises:
+`ApiException` has `errorCode` (the server's machine code, or `api_error`), `getMessage()`, `status` (0 for transport failures) and `details`. `ApiException` has a constant for every code the server sends. Besides the server codes, the client raises:
 
 - `request_failed` when the request could not be sent;
 - `invalid_response` when a successful response is not JSON.
@@ -194,6 +194,8 @@ $dataKey = $crypto->deriveDataKey($projectKey, $descriptor['key_check_salt'], $d
 $plaintext = $crypto->decryptWithDataKey($levelContent, $dataKey);
 $ciphertext = $crypto->encryptWithDataKey($content, $dataKey);
 ```
+
+A ciphertext that is not valid base64, or is shorter than an IV and a tag, throws `InvalidCiphertextException` (an `InvalidArgumentException`). One that does not open under the key throws `DecryptionException` (a `RuntimeException`). Both are in `DotEnv\SDK\Exceptions`.
 
 A server-managed key whose descriptor has no `key_check_salt` is a legacy key: decrypt its data with `decryptWithLegacyProjectKey($ciphertext, $key)`, which is deprecated and kept only for that data. It fails on data under a key that has a salt.
 
