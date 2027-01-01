@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace DotEnv\SDK\Resources;
 
 use DotEnv\SDK\Client;
+use DotEnv\SDK\Encryption;
 use DotEnv\SDK\Exceptions\ApiException;
 use DotEnv\SDK\Support\Json;
 use DotEnv\SDK\Support\Path;
@@ -94,16 +95,22 @@ final class EncryptionKeys
     }
 
     /**
-     * Submit versions re-encrypted under the current key.
+     * Submit versions re-encrypted under the current key, proven by the current key's
+     * v2 proof (see Encryption::deriveKeyProof). A v2 proof in $keyProof is sent as the
+     * v2 proof when $keyProofV2 is null; a proof in any other format is deprecated.
      *
      * @param  array<int, array{id: int, content: string}>  $versions
      * @return array<string, mixed> { data: { updated, remaining } }
      */
     public function submitReencrypted(string $project, array $versions, string $keyProof, ?string $keyProofV2 = null): array
     {
+        if ($keyProofV2 === null && str_starts_with($keyProof, Encryption::KEY_PROOF_PREFIX)) {
+            [$keyProof, $keyProofV2] = ['', $keyProof];
+        }
+
         return $this->client->request('POST', $this->client->organizationPath(Path::of(project: $project).'/secrets/re-encrypt-history'), array_filter([
             'versions' => $versions,
-            'key_proof' => $keyProof,
+            'key_proof' => $keyProof !== '' ? $keyProof : null,
             'key_proof_v2' => $keyProofV2,
         ], fn ($v): bool => $v !== null));
     }

@@ -50,7 +50,8 @@ final class Secrets
 
     /**
      * Store (upsert) the already-encrypted blob for a level. The result names the level
-     * written and its slug as source.
+     * written and its slug as source. For a client-managed project pass $keyProofV2
+     * (see Encryption::deriveKeyProof); $keyProof is deprecated and sent only when not empty.
      *
      * @return array{data: array{type: string, level: string, source: string, bytes: int}, message: string}
      */
@@ -58,7 +59,7 @@ final class Secrets
     {
         $result = $this->client->request('POST', $this->client->organizationPath('/secrets/store'), Level::fields($project, $target, $environment) + array_filter([
             'content' => $content,
-            'key_proof' => $keyProof,
+            'key_proof' => $keyProof !== '' ? $keyProof : null,
             'key_proof_v2' => $keyProofV2,
             'no_backup' => $noBackup ?: null,
         ], fn ($v): bool => $v !== null));

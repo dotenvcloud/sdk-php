@@ -41,7 +41,8 @@ final class SecretVersions
 
     /**
      * Restore a version. For client-managed old-key versions pass the re-encrypted
-     * content and current key proof.
+     * content and the current key's $keyProofV2 (see Encryption::deriveKeyProof);
+     * $keyProof is deprecated and sent only when not empty.
      *
      * @return array<string, mixed>
      */
@@ -49,7 +50,7 @@ final class SecretVersions
     {
         $body = array_filter([
             'content' => $content,
-            'key_proof' => $keyProof,
+            'key_proof' => $keyProof !== '' ? $keyProof : null,
             'key_proof_v2' => $keyProofV2,
         ], fn ($v): bool => $v !== null);
 

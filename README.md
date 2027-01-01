@@ -39,7 +39,7 @@ Every call returns the decoded JSON (or `void`/`int` as noted) and throws `ApiEx
 | `store($project, $content, $target, $environment, $keyProof, $noBackup, $keyProofV2)` | `POST /api/v1/{org}/secrets/store` |
 | `delete($project, $target, $environment, $noBackup)` | `POST /api/v1/{org}/secrets/delete` |
 
-`$content` is the level's content as stored: encrypt it first (see Encryption), and for client-managed projects pass the key proofs. An empty `$target` or `$environment` is not sent. `store` returns the level written as `data.level`, its slug as `data.source` and the stored size as `data.bytes`.
+`$content` is the level's content as stored: encrypt it first (see Encryption), and for client-managed projects pass the v2 key proof as `$keyProofV2` (`$keyProof` is deprecated; it is sent only when not empty). An empty `$target` or `$environment` is not sent. `store` returns the level written as `data.level`, its slug as `data.source` and the stored size as `data.bytes`.
 
 `retrieve` with `'decrypt'` has the server decrypt a server-managed project; `data.attributes.content` holds the merged content when `$merge` is `'true'` or `'both'`, and `data.attributes.levels` the individual levels when it is `'false'` or `'both'`.
 
@@ -49,7 +49,7 @@ Every call returns the decoded JSON (or `void`/`int` as noted) and throws `ApiEx
 |---|---|
 | `list($project, $target, $environment, $page, $perPage)` | `POST /api/v1/{org}/secrets/versions`; without `$page`/`$perPage` the server's defaults apply (50 per page; this SDK used to send 25) |
 | `get($versionId)` | `GET /api/v1/{org}/secrets/versions/{id}` |
-| `restore($versionId, $content, $keyProof, $keyProofV2)` | `POST /api/v1/{org}/secrets/versions/{id}/restore` |
+| `restore($versionId, $content, $keyProof, $keyProofV2)` | `POST /api/v1/{org}/secrets/versions/{id}/restore`; pass the v2 proof as `$keyProofV2` (`$keyProof` is deprecated) |
 | `delete($versionId, $force = false)` | `DELETE /api/v1/{org}/secrets/versions/{id}`; `force` deletes a `version_protected` version |
 | `purgeHistory($project, $target, $environment, $scope = 'level')` | `POST /api/v1/{org}/secrets/versions/purge`, returns the number purged |
 
@@ -62,7 +62,7 @@ Every call returns the decoded JSON (or `void`/`int` as noted) and throws `ApiEx
 | `rotate($project, $historyPolicy)` | `POST /api/v1/{org}/{project}/encryption-key/rotate` (`'keep'` or `'re_encrypt'`) |
 | `rotateClientKeys($project, $secrets, $keyCheck, $keyCheckSalt, $keyCheckIterations, $historyPolicy)` | `POST /api/v1/{org}/{project}/secrets/rotate-client-keys`; returns `count`, `new_key_version`, `history_policy`, `reencrypt_progress_id` |
 | `pendingReencrypt($project, $limit = 50)` | `POST /api/v1/{org}/{project}/secrets/re-encrypt-history/pending` |
-| `submitReencrypted($project, $versions, $keyProof, $keyProofV2)` | `POST /api/v1/{org}/{project}/secrets/re-encrypt-history` |
+| `submitReencrypted($project, $versions, $keyProof, $keyProofV2)` | `POST /api/v1/{org}/{project}/secrets/re-encrypt-history`; a `v2:` proof in `$keyProof` is sent as the v2 proof when `$keyProofV2` is null |
 
 ### `$client->projects`
 
@@ -183,19 +183,30 @@ $crypto = new Encryption();
 $descriptor = $client->encryptionKeys->get('my-project');
 $projectKey = $descriptor['key'] ?? $clientKey;   // server-managed: key from the descriptor
 
+$plaintext = $crypto->decryptWithKey($levelContent, $projectKey, $descriptor['key_check_salt'], $descriptor['key_check_iterations']);
+$ciphertext = $crypto->encryptWithKey($content, $projectKey, $descriptor['key_check_salt'], $descriptor['key_check_iterations']);
+```
+
+`encryptWithKey` and `decryptWithKey` run PBKDF2 on every call. To encrypt or decrypt several values under one key, derive the data key once with `deriveDataKey` and use `encryptWithDataKey` and `decryptWithDataKey`, which accept only a 32-byte key:
+
+```php
 $dataKey = $crypto->deriveDataKey($projectKey, $descriptor['key_check_salt'], $descriptor['key_check_iterations']);
 $plaintext = $crypto->decryptWithDataKey($levelContent, $dataKey);
 $ciphertext = $crypto->encryptWithDataKey($content, $dataKey);
 ```
 
-A server-managed key whose descriptor has no `key_check_salt` is a legacy key: use the raw key with `encryptWithProjectKey($content, $key)` and `decryptWithProjectKey($ciphertext, $key)` instead. Do not use those for a key that has a salt; decryption fails.
+A server-managed key whose descriptor has no `key_check_salt` is a legacy key: decrypt its data with `decryptWithLegacyProjectKey($ciphertext, $key)`, which is deprecated and kept only for that data. It fails on data under a key that has a salt.
 
-Writes to a client-managed project send key proofs, which let the server reject a wrong key without seeing it:
+Writes to a client-managed project send the v2 key proof, which lets the server reject a wrong key without seeing it:
 
 ```php
-$proofs = $crypto->deriveKeyProofs($clientKey, $descriptor['key_check_salt'], $descriptor['key_check_iterations']);
-$client->secrets->store('my-project', $ciphertext, keyProof: $proofs['legacy'], keyProofV2: $proofs['v2']);
+$proof = $crypto->deriveKeyProof($clientKey, $descriptor['key_check_salt'], $descriptor['key_check_iterations']);
+$client->secrets->store('my-project', $ciphertext, keyProofV2: $proof);
 ```
+
+`verifyKeyProof($key, $salt, $iterations, $proof)` checks a key against a stored v2 proof; a proof in any other format never matches.
+
+Deprecated, kept for compatibility: `encryptWithProjectKey` and `decryptWithProjectKey` (use `encryptWithKey` and `decryptWithKey`), `deriveLegacyKeyProof` (the server no longer accepts that format; use `deriveKeyProof`) and `deriveKeyProofs`, which returns the v2 proof in `v2` and an empty `legacy`.
 
 To create a client-managed project, `generateKeyProof($clientKey)` returns a random `salt`, its v2 `proof` and the `iterations`:
 
