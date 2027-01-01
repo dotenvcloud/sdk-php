@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace DotEnv\SDK;
 
+use DotEnv\SDK\Exceptions\DecryptionException;
+use DotEnv\SDK\Exceptions\InvalidCiphertextException;
 use InvalidArgumentException;
 use RuntimeException;
 
@@ -201,7 +203,7 @@ final class Encryption
 
         $data = base64_decode($encryptedData, true);
         if ($data === false || strlen($data) < 12 + 16) {
-            throw new InvalidArgumentException('Invalid encrypted data format');
+            throw new InvalidCiphertextException('Invalid encrypted data format');
         }
 
         $iv = substr($data, 0, 12);
@@ -210,7 +212,7 @@ final class Encryption
 
         $decrypted = openssl_decrypt($ciphertext, 'aes-256-gcm', $keyBytes, OPENSSL_RAW_DATA, $iv, $tag);
         if ($decrypted === false) {
-            throw new RuntimeException('Decryption failed: '.(openssl_error_string() ?: 'unknown'));
+            throw new DecryptionException('Decryption failed: '.(openssl_error_string() ?: 'unknown'));
         }
 
         return $decrypted;
