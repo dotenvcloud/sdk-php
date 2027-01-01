@@ -19,6 +19,8 @@ use Psr\Http\Message\RequestInterface;
 
 final class KeyProofV2Test extends TestCase
 {
+    use FakesApi;
+
     /**
      * @return array{salt: string, iterations: int, cases: list<array<string, string>>}
      */
@@ -57,19 +59,62 @@ final class KeyProofV2Test extends TestCase
         $this->assertSame($case['proof_v1_bytes'], $enc->deriveLegacyKeyProof($case['key'], $v['salt'], $v['iterations']));
     }
 
-    public function test_key_proofs_and_verify_accept_both_formats(): void
+    public function test_key_proofs_return_only_the_v2_proof_and_verify_accepts_only_v2(): void
     {
         $v = self::vectors();
         $case = $v['cases'][0];
         $enc = new Encryption();
 
         $proofs = $enc->deriveKeyProofs($case['key'], $v['salt'], $v['iterations']);
-        $this->assertSame(['legacy' => $case['proof_v1_bytes'], 'v2' => $case['proof_v2']], $proofs);
+        $this->assertSame(['legacy' => '', 'v2' => $case['proof_v2']], $proofs);
 
-        foreach ($proofs as $stored) {
-            $this->assertTrue($enc->verifyKeyProof($case['key'], $v['salt'], $v['iterations'], $stored));
-            $this->assertFalse($enc->verifyKeyProof('wrong', $v['salt'], $v['iterations'], $stored));
+        $this->assertTrue($enc->verifyKeyProof($case['key'], $v['salt'], $v['iterations'], $case['proof_v2']));
+        $this->assertFalse($enc->verifyKeyProof('wrong', $v['salt'], $v['iterations'], $case['proof_v2']));
+        $this->assertFalse($enc->verifyKeyProof($case['key'], $v['salt'], $v['iterations'], $case['proof_v1_bytes']));
+    }
+
+    public function test_writes_omit_the_legacy_proof_when_none_is_passed(): void
+    {
+        $client = $this->fakeClient(array_fill(0, 5, self::json(['data' => ['updated' => 1, 'remaining' => 0]])));
+        $proofs = (new Encryption())->deriveKeyProofs('k', 'AAAAAAAAAAAAAAAAAAAAAA==', 1000);
+
+        $client->secrets->store('p', 'C', keyProofV2: 'v2:NEW');
+        $client->secrets->store('p', 'C', keyProof: $proofs['legacy'], keyProofV2: $proofs['v2']);
+        $client->secretVersions->restore(1, 'C', keyProofV2: 'v2:NEW');
+        $client->secretVersions->restore(1, 'C', $proofs['legacy'], $proofs['v2']);
+        $client->secretVersions->restore(1);
+
+        foreach ([0, 1, 2, 3] as $i) {
+            $body = Json::object($this->sentBody($i));
+            $this->assertArrayNotHasKey('key_proof', $body);
+            $this->assertStringStartsWith('v2:', Json::string($body['key_proof_v2'] ?? null, ''));
+            $this->assertSame('C', $body['content'] ?? null);
         }
+        $this->assertNull($this->sentBody(4));
+    }
+
+    /**
+     * @return array<string, array{string, ?string, array<string, string>}>
+     */
+    public static function reencryptProofs(): array
+    {
+        return [
+            'a v2 proof in the first position' => ['v2:X', null, ['key_proof_v2' => 'v2:X']],
+            'an empty legacy proof' => ['', 'v2:X', ['key_proof_v2' => 'v2:X']],
+            'a legacy proof only' => ['LEGACY', null, ['key_proof' => 'LEGACY']],
+            'both proofs' => ['LEGACY', 'v2:X', ['key_proof' => 'LEGACY', 'key_proof_v2' => 'v2:X']],
+        ];
+    }
+
+    /** @param array<string, string> $expected */
+    #[DataProvider('reencryptProofs')]
+    public function test_submit_reencrypted_sends_the_v2_proof(string $keyProof, ?string $keyProofV2, array $expected): void
+    {
+        $client = $this->fakeClient([self::json(['data' => ['updated' => 1, 'remaining' => 0]])]);
+
+        $client->encryptionKeys->submitReencrypted('p', [['id' => 1, 'content' => 'C']], $keyProof, $keyProofV2);
+
+        $this->assertSame(['versions' => [['id' => 1, 'content' => 'C']]] + $expected, $this->sentBody());
     }
 
     public function test_writes_send_the_v2_proof(): void

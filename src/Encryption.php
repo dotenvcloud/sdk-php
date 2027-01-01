@@ -9,8 +9,8 @@ use RuntimeException;
 
 /**
  * Mirrors the platform crypto contract shared by the server and the Go SDK. A key
- * is a RAW string, padded/truncated to 32 bytes for AES-256-GCM; wire format is
- * base64(IV[12] + ciphertext + tag[16]).
+ * is a RAW string, turned into the 32-byte AES-256-GCM key with PBKDF2; wire format
+ * is base64(IV[12] + ciphertext + tag[16]).
  *
  * Must match the other SDKs byte-for-byte (tests/fixtures/key-proof-v2-vectors.json):
  *  - data key:  PBKDF2-HMAC-SHA256 over the RAW key (no padKey) -> 32-byte AES key.
@@ -33,7 +33,9 @@ final class Encryption
     }
 
     /**
-     * Pre-v2 proof format, still accepted for keys created before v2.
+     * Pre-v2 proof format.
+     *
+     * @deprecated the server no longer accepts this format; use deriveKeyProof
      */
     public function deriveLegacyKeyProof(string $key, string $saltB64, int $iterations): string
     {
@@ -66,28 +68,31 @@ final class Encryption
     }
 
     /**
-     * Both proof formats to send on a write.
+     * The v2 key proof in 'v2'; 'legacy' is always empty.
+     *
+     * @deprecated use deriveKeyProof
      *
      * @return array{legacy: string, v2: string}
      */
     public function deriveKeyProofs(string $key, string $saltB64, int $iterations): array
     {
         return [
-            'legacy' => $this->deriveLegacyKeyProof($key, $saltB64, $iterations),
+            'legacy' => '',
             'v2' => $this->deriveKeyProof($key, $saltB64, $iterations),
         ];
     }
 
     /**
-     * Constant-time check that a key matches a stored proof in either format.
+     * Constant-time check that a key matches a stored v2 proof. A proof in any other
+     * format never matches.
      */
     public function verifyKeyProof(string $key, string $saltB64, int $iterations, string $expectedProofB64): bool
     {
-        $derived = str_starts_with($expectedProofB64, self::KEY_PROOF_PREFIX)
-            ? $this->deriveKeyProof($key, $saltB64, $iterations)
-            : $this->deriveLegacyKeyProof($key, $saltB64, $iterations);
+        if (! str_starts_with($expectedProofB64, self::KEY_PROOF_PREFIX)) {
+            return false;
+        }
 
-        return hash_equals($expectedProofB64, $derived);
+        return hash_equals($expectedProofB64, $this->deriveKeyProof($key, $saltB64, $iterations));
     }
 
     /**
@@ -111,7 +116,26 @@ final class Encryption
     }
 
     /**
+     * AES-256-GCM encrypt under the data key derived from $key, $saltB64 and
+     * $iterations (the descriptor's key_check_salt and key_check_iterations).
+     */
+    public function encryptWithKey(string $data, string $key, string $saltB64, int $iterations): string
+    {
+        return $this->encryptWithDataKey($data, $this->deriveDataKey($key, $saltB64, $iterations));
+    }
+
+    /**
+     * Decrypt ciphertext written by encryptWithKey.
+     */
+    public function decryptWithKey(string $encryptedData, string $key, string $saltB64, int $iterations): string
+    {
+        return $this->decryptWithDataKey($encryptedData, $this->deriveDataKey($key, $saltB64, $iterations));
+    }
+
+    /**
      * AES-256-GCM encrypt with a project key string (padded to 32 bytes).
+     *
+     * @deprecated use encryptWithKey
      */
     public function encryptWithProjectKey(string $data, string $key): string
     {
@@ -124,8 +148,21 @@ final class Encryption
 
     /**
      * AES-256-GCM decrypt with a project key string (padded to 32 bytes).
+     *
+     * @deprecated use decryptWithKey, or decryptWithLegacyProjectKey for data under a key without a salt
      */
     public function decryptWithProjectKey(string $encryptedData, string $key): string
+    {
+        return $this->decryptWithLegacyProjectKey($encryptedData, $key);
+    }
+
+    /**
+     * Decrypt data written under a key that has no salt, using the key string
+     * '0'-padded or truncated to 32 bytes.
+     *
+     * @deprecated only for data under a key without a salt; use decryptWithKey
+     */
+    public function decryptWithLegacyProjectKey(string $encryptedData, string $key): string
     {
         if ($key === '') {
             throw new InvalidArgumentException('Project key must not be empty');
